@@ -72,7 +72,7 @@ function signIn() {
   render(<SignInScreen navigation={nav} route={{ key: 'k', name: 'SignIn' } as any} />);
   fireEvent.changeText(screen.getByPlaceholderText('Your email address'), 'owner@example.com');
   fireEvent.changeText(screen.getByPlaceholderText('Your password'), 'sugar and salt and rice');
-  fireEvent.press(screen.getByText('Sign in'));
+  fireEvent.press(screen.getByTestId('signin-go'));
 }
 
 describe('a successful sign-in', () => {
@@ -127,7 +127,7 @@ describe('a refused sign-in', () => {
     render(<SignInScreen navigation={nav} route={{ key: 'k', name: 'SignIn' } as any} />);
     fireEvent.changeText(screen.getByPlaceholderText('Your email address'), 'nope');
     fireEvent.changeText(screen.getByPlaceholderText('Your password'), 'whatever12');
-    fireEvent.press(screen.getByText('Sign in'));
+    fireEvent.press(screen.getByTestId('signin-go'));
     expect(mockApi.signIn).not.toHaveBeenCalled();
     expect(mockError).toHaveBeenCalledWith('Check the email address.');
   });
@@ -135,7 +135,7 @@ describe('a refused sign-in', () => {
   it('asks for a password rather than sending an empty one', () => {
     render(<SignInScreen navigation={nav} route={{ key: 'k', name: 'SignIn' } as any} />);
     fireEvent.changeText(screen.getByPlaceholderText('Your email address'), 'owner@example.com');
-    fireEvent.press(screen.getByText('Sign in'));
+    fireEvent.press(screen.getByTestId('signin-go'));
     expect(mockApi.signIn).not.toHaveBeenCalled();
     expect(mockError).toHaveBeenCalledWith('Enter your password.');
   });

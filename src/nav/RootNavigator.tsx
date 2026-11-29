@@ -218,7 +218,7 @@ export default function RootNavigator() {
         }}
       >
         <Stack.Screen name="AuthGate" component={AuthGateScreen} options={{ headerShown: false, animation: 'none', gestureEnabled: false }} />
-        <Stack.Screen name="SignIn" component={SignInScreen} options={{ title: 'Sign in' }} />
+        <Stack.Screen name="SignIn" component={SignInScreen} options={{ headerShown: false }} />
         <Stack.Screen name="CreateAccount" component={CreateAccountScreen} options={{ title: 'Create an account' }} />
         <Stack.Screen name="GoogleSignIn" component={GoogleSignInScreen} options={{ title: 'Continue with Google' }} />
         <Stack.Screen name="Welcome" component={WelcomeScreen} options={{ headerShown: false }} />

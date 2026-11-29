@@ -18,8 +18,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Alert, Image } from 'react-native';
 import ScrollView from '../components/KeyScroll';
 import { Pressable } from '../components/Press';
-import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { Easing, Extrapolation, interpolate, interpolateColor, useAnimatedProps, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+import { GP, DotGrid, BigCircle, BrandRow, Chips, ReceiptArt, GpField, GpButton, OrLine, KeypadIcon } from '../components/GpBrand';
+import { APP_VERSION } from '../data/appVersion';
 import { useTheme, fonts, radius } from '../theme';
 import { useToast } from '../components/Toast';
 import {
@@ -38,7 +40,6 @@ import * as api from '../data/authApi';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../nav/types';
 
-const AnimatedIcon = Animated.createAnimatedComponent(Icon);
 
 /* ================================================================
    Shared furniture
@@ -79,106 +80,13 @@ function NoServerNote({ what }: { what: string }) {
 
 type GateProps = NativeStackScreenProps<RootStackParamList, 'AuthGate'>;
 
-type LaunchWord = { label: string; icon: IconName };
-
-function CarouselWord({ word, index, progress }: { word: LaunchWord; index: number; progress: { value: number } }) {
-  const style = useAnimatedStyle(() => {
-    // Keep the phase centred around zero. A centred modulo avoids the old
-    // 0 -> 2.9 jump, which skipped the visible fade when a word left centre.
-    const phase = ((index - progress.value + 1.5) % 3 + 3) % 3 - 1.5;
-    return {
-      opacity: interpolate(phase, [-1.5, -1, 0, 1, 1.5], [0, 0.42, 1, 0.42, 0], Extrapolation.CLAMP),
-      transform: [
-        { translateY: interpolate(phase, [-1.5, -1, 0, 1, 1.5], [-87, -58, 0, 58, 87], Extrapolation.CLAMP) },
-        { scale: interpolate(phase, [-1.5, -1, 0, 1, 1.5], [0.72, 0.86, 1.04, 0.86, 0.72], Extrapolation.CLAMP) },
-      ],
-    };
-  });
-
-  const iconStyle = useAnimatedStyle(() => {
-    const phase = ((index - progress.value + 1.5) % 3 + 3) % 3 - 1.5;
-    return {
-      backgroundColor: interpolateColor(phase, [-1, 0, 1], ['rgba(91,145,206,0.18)', '#D7F7FF', 'rgba(91,145,206,0.18)']),
-    };
-  });
-
-  const iconProps = useAnimatedProps(() => {
-    const phase = ((index - progress.value + 1.5) % 3 + 3) % 3 - 1.5;
-    return { color: interpolateColor(phase, [-1, 0, 1], ['#6B8FB9', '#176AC9', '#6B8FB9']) };
-  });
-
-  const textStyle = useAnimatedStyle(() => {
-    const phase = ((index - progress.value + 1.5) % 3 + 3) % 3 - 1.5;
-    return { color: interpolateColor(phase, [-1, 0, 1], ['#6485AD', '#123B79', '#6485AD']) };
-  });
-
-  return (
-    <Animated.View style={[{ position: 'absolute', top: 88, left: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }, style]}>
-      <Animated.View style={[{ width: 40, height: 40, borderRadius: 4, alignItems: 'center', justifyContent: 'center' }, iconStyle]}>
-        <AnimatedIcon name={word.icon} size={20} animatedProps={iconProps} />
-      </Animated.View>
-      <Animated.Text style={[{ fontFamily: fonts.uiExtra, fontSize: 40, letterSpacing: -1.1, lineHeight: 46 }, textStyle]}>
-        {word.label}
-      </Animated.Text>
-    </Animated.View>
-  );
-}
-
+/**
+ * The front door: navy header with the logo, the line and the receipt, and the
+ * sign-in form on a white sheet over it. The old landing card's two buttons are
+ * now the form itself and "New to Genius Pro? Create an account" under it.
+ */
 export function AuthGateScreen({ navigation }: GateProps) {
-  const { colors } = useTheme();
-  const words: LaunchWord[] = [
-    { label: 'Sell', icon: 'cart' },
-    { label: 'Stock', icon: 'box' },
-    { label: 'Profit', icon: 'coins' },
-  ];
-  const progress = useSharedValue(1);
-
-  useEffect(() => {
-    progress.value = withRepeat(withTiming(4, { duration: 4800, easing: Easing.inOut(Easing.cubic) }), -1, false);
-  }, [progress]);
-
-  return (
-    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
-      <LinearGradient
-        colors={['#FFFFFF', '#FAFDFF', '#B9F7FF', '#11C5EB', '#0874E7', '#2E1992']}
-        locations={[0, 0.26, 0.48, 0.66, 0.86, 1]}
-        style={{ flex: 1 }}
-      >
-        <View style={{ flex: 1, paddingHorizontal: 26, paddingTop: 78, paddingBottom: 28 }}>
-          <View style={{ height: 220, alignItems: 'flex-start', paddingLeft: 6, paddingTop: 12, overflow: 'hidden' }}>
-            {words.map((word, index) => <CarouselWord key={word.label} word={word} index={index} progress={progress} />)}
-          </View>
-
-          <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-            <View style={{ paddingBottom: 12 }}>
-              <View style={{ marginBottom: 14 }}><Logo size={64} color="#FFFFFF" /></View>
-              <Text style={{ color: '#FFFFFF', fontFamily: fonts.uiExtra, fontSize: 38, letterSpacing: -1.2, lineHeight: 43 }}>
-                Genius Pro
-              </Text>
-              <Text style={{ color: 'rgba(255,255,255,0.78)', fontFamily: fonts.uiSemi, fontSize: 14, lineHeight: 20, marginTop: 7, maxWidth: 245 }}>
-                Your money, upgraded.
-              </Text>
-            </View>
-
-            <View style={{ gap: 10 }}>
-              <Button
-                label="Sign in with account"
-                variant="default"
-                icon={<Icon name="user" size={16} color={colors.ink} />}
-                onPress={() => navigation.navigate('SignIn')}
-              />
-              <Button
-                label="Create account"
-                variant="pri"
-                icon={<Icon name="plus" size={16} color={colors.accentInk} />}
-                onPress={() => navigation.navigate('CreateAccount')}
-              />
-            </View>
-          </View>
-        </View>
-      </LinearGradient>
-    </View>
-  );
+  return <SignInPanel navigation={navigation} />;
 }
 
 /* ================================================================
@@ -188,8 +96,13 @@ export function AuthGateScreen({ navigation }: GateProps) {
 type SignInProps = NativeStackScreenProps<RootStackParamList, 'SignIn'>;
 
 export function SignInScreen({ navigation }: SignInProps) {
-  const { colors } = useTheme();
+  return <SignInPanel navigation={navigation} />;
+}
+
+function SignInPanel({ navigation }: { navigation: any }) {
+  const insets = useSafeAreaInsets();
   const { adopt } = useAuth();
+  const { db } = useAppData();
   const afterSignIn = useAfterSignIn();
   const { error, success } = useToast();
 
@@ -209,6 +122,8 @@ export function SignInScreen({ navigation }: SignInProps) {
 
   const configured = api.serverConfigured();
   const emailOk = emailLooksReal(email);
+  /** Books already on this phone, with someone who has a PIN: the Lock opens them. */
+  const hasPinBook = !!(db?.onboarded && (db.users || []).some((u: any) => u.active && u.pin));
 
   async function checkCode(c: string) {
     setCodeState('checking'); setCodeMsg('');
@@ -285,101 +200,116 @@ export function SignInScreen({ navigation }: SignInProps) {
     success('Password changed, and you are signed in');
   }
 
+  const link = (label: string, onPress: () => void, align: 'flex-start' | 'flex-end' | 'center' = 'flex-end') => (
+    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="link" style={{ alignSelf: align, minHeight: 44, justifyContent: 'center' }}>
+      <Text style={{ fontFamily: fonts.uiSemi, fontSize: 13, color: GP.blue }}>{label}</Text>
+    </Pressable>
+  );
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 130 }} keyboardShouldPersistTaps="handled">
-        <Hero
-          title={resetting ? 'Check your email' : 'Welcome back'}
-          sub={resetting
-            ? 'Enter the six-digit one-time code we emailed you, then choose a new password.'
-            : 'Sign in with the email that owns the business.'}
-        />
-
-        {!configured ? <><NoServerNote what="it cannot sign you in." /><View style={{ height: 14 }} /></> : null}
-
-        {resetting ? (
-          <>
-            <CodeInput
-              value={code}
-              onChange={(v) => { setCode(v); if (codeState === 'bad') setCodeState('idle'); }}
-              onComplete={checkCode}
-              state={codeState}
-              message={codeState === 'ok' ? 'Code confirmed. Choose a new password.' : codeMsg}
-            />
-            {codeState === 'ok' ? (
-              <Panel>
-                <Field icon="lock" label="New password" value={fresh} onChangeText={setFresh} secure placeholder="At least 8 characters" autoFocus />
-              </Panel>
-            ) : (
-              <CodeSentNote to={email.trim()} left={cooldown.left} busy={busy} onResend={askCode} />
-            )}
-            <Pressable onPress={() => setResetting(false)} hitSlop={8} style={{ alignSelf: 'center', paddingVertical: 14 }}>
-              <Text style={{ fontFamily: fonts.uiSemi, fontSize: 12.5, color: colors.soft }}>Back to password sign-in</Text>
-            </Pressable>
-          </>
-        ) : (
-          <>
-            <Panel>
-              <Field
-                icon="user" label="Owner email" value={email} onChangeText={(t) => { setEmail(t); setNoAccount(''); }}
-                placeholder="Your email address" autoCapitalize="none"
-              />
-              <Field icon="lock" label="Password" value={password} onChangeText={setPassword} secure placeholder="Your password" />
-            </Panel>
-
-            {noAccount ? (
-              <View style={{ marginTop: 14, padding: 16, borderRadius: 4, backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accent }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <Icon name="user" size={18} color={colors.accent} />
-                  <Text style={{ flex: 1, fontFamily: fonts.uiBold, fontSize: 14, color: colors.ink }}>No account uses this email</Text>
-                </View>
-                <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, lineHeight: 19, color: colors.soft, marginTop: 6 }}>
-                  {noAccount} is not registered yet. Check the spelling, or create an account with it. It takes a minute and starts a {7}-day free trial.
-                </Text>
-                <View style={{ marginTop: 12 }}>
-                  <Button variant="pri" label="Create an account" onPress={() => navigation.replace('CreateAccount', { email: noAccount })} />
-                </View>
-              </View>
-            ) : null}
-
-            <Pressable onPress={askCode} hitSlop={8} style={{ paddingVertical: 14, alignSelf: 'flex-start' }}>
-              <Text style={{ fontFamily: fonts.uiSemi, fontSize: 12.5, color: colors.accent }}>
-                Forgotten it? Send a code by email
-              </Text>
-            </Pressable>
-
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 6 }}>
-              <View style={{ flex: 1, height: 1, backgroundColor: colors.line }} />
-              <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: colors.faint }}>or</Text>
-              <View style={{ flex: 1, height: 1, backgroundColor: colors.line }} />
+    <View style={{ flex: 1, backgroundColor: GP.navy }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+        {/* the navy header */}
+        <View style={{ minHeight: 300, paddingTop: insets.top + 22, paddingHorizontal: 22, paddingBottom: 40, overflow: 'hidden' }}>
+          <DotGrid />
+          <BigCircle size={260} style={{ top: -110, right: -110 }} />
+          <BrandRow />
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 22 }}>
+            <View style={{ flex: 1, gap: 14, paddingRight: 8 }}>
+              <Text style={{ fontFamily: fonts.uiExtra, fontSize: 32, lineHeight: 36, color: '#fff', letterSpacing: -0.8 }}>Your money, upgraded.</Text>
+              <Chips />
             </View>
+            <View style={{ marginRight: -10, marginBottom: -34 }}><ReceiptArt width={118} /></View>
+          </View>
+        </View>
 
-            <Button
-              label="Continue with Google"
-              icon={<Icon name="cloud" size={17} color={colors.ink} />}
-              onPress={doGoogle}
-            />
+        {/* the white sheet with the form */}
+        <View style={{ flex: 1, marginTop: -18, backgroundColor: '#fff', borderTopLeftRadius: 18, borderTopRightRadius: 18, paddingHorizontal: 22, paddingTop: 24, paddingBottom: insets.bottom + 20, gap: 14 }}>
+          <View>
+            <Text style={{ fontFamily: fonts.uiExtra, fontSize: 26, color: GP.navy, letterSpacing: -0.6 }}>{resetting ? 'Check your email' : 'Sign in'}</Text>
+            <Text style={{ fontFamily: fonts.ui, fontSize: 13.5, color: GP.mut, marginTop: 4 }}>
+              {resetting ? 'Enter the six-digit one-time code we emailed you, then choose a new password.' : 'With the email that owns the business'}
+            </Text>
+          </View>
 
-            <View style={{ height: 14 }} />
-            <Pressable onPress={() => navigation.replace('CreateAccount')} hitSlop={8}>
-              <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: colors.soft, textAlign: 'center' }}>
-                No account yet?{' '}
-                <Text style={{ fontFamily: fonts.uiBold, color: colors.accent }}>Create one</Text>
-              </Text>
-            </Pressable>
-          </>
-        )}
+          {!configured ? <NoServerNote what="it cannot sign you in." /> : null}
+
+          {resetting ? (
+            <>
+              <CodeInput
+                value={code}
+                onChange={(v) => { setCode(v); if (codeState === 'bad') setCodeState('idle'); }}
+                onComplete={checkCode}
+                state={codeState}
+                message={codeState === 'ok' ? 'Code confirmed. Choose a new password.' : codeMsg}
+              />
+              {codeState === 'ok' ? (
+                <GpField icon="lock" label="New password" value={fresh} onChangeText={setFresh} secure placeholder="At least 8 characters" autoFocus />
+              ) : (
+                <CodeSentNote to={email.trim()} left={cooldown.left} busy={busy} onResend={askCode} />
+              )}
+              <GpButton testID="signin-go" label={codeState === 'ok' ? 'Change password and sign in' : 'Check the code'} loading={busy} onPress={doReset} />
+              {link('Back to password sign-in', () => setResetting(false), 'center')}
+            </>
+          ) : (
+            <>
+              <GpField
+                icon="mail" label="Owner email" value={email} onChangeText={(t) => { setEmail(t); setNoAccount(''); }}
+                placeholder="Your email address" autoCapitalize="none" keyboardType="email-address" autoComplete="email"
+              />
+              <GpField icon="lock" label="Password" value={password} onChangeText={setPassword} secure placeholder="Your password" autoComplete="password" />
+              <View style={{ marginTop: -8 }}>{link('Forgot password? Reset with an email code', askCode)}</View>
+
+              {noAccount ? (
+                <View style={{ padding: 16, borderRadius: 6, backgroundColor: GP.blueSoft, borderWidth: 1, borderColor: GP.blue }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <Icon name="user" size={18} color={GP.blue} />
+                    <Text style={{ flex: 1, fontFamily: fonts.uiBold, fontSize: 14, color: GP.ink }}>No account uses this email</Text>
+                  </View>
+                  <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, lineHeight: 19, color: GP.mut, marginTop: 6 }}>
+                    {noAccount} is not registered yet. Check the spelling, or create an account with it. It takes a minute and starts a {7}-day free trial.
+                  </Text>
+                  <View style={{ marginTop: 12 }}>
+                    <GpButton label="Create an account" onPress={() => navigation.replace('CreateAccount', { email: noAccount })} />
+                  </View>
+                </View>
+              ) : null}
+
+              <GpButton testID="signin-go" label="Sign in" loading={busy} onPress={doSignIn} />
+              <OrLine />
+              <GpButton variant="out" label="Continue with Google" icon={<GoogleMark />} onPress={doGoogle} />
+              {hasPinBook ? (
+                <GpButton variant="out" label="Already set up here? Use your PIN" icon={<KeypadIcon />} onPress={() => navigation.navigate('PinLock')} />
+              ) : null}
+              {/* the no-account card above already offers it, with the email filled in */}
+              {noAccount ? null : <Pressable onPress={() => navigation.navigate('CreateAccount')} hitSlop={8} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
+                <Text style={{ fontFamily: fonts.ui, fontSize: 13, color: GP.mut, textAlign: 'center' }}>
+                  New to Genius Pro?{' '}
+                  <Text style={{ fontFamily: fonts.uiBold, color: GP.blue }}>Create an account</Text>
+                </Text>
+              </Pressable>}
+            </>
+          )}
+
+          <View style={{ flex: 1 }} />
+          <Text style={{ fontFamily: fonts.ui, fontSize: 12, color: GP.mut, textAlign: 'center' }}>
+            Powered by <Text style={{ fontFamily: fonts.uiBold, color: GP.ink }}>SALJOE TECH</Text> · v{APP_VERSION}
+          </Text>
+        </View>
       </ScrollView>
-
-      <StickyBar>
-        <Button
-          label={resetting ? (codeState === 'ok' ? 'Change password and sign in' : 'Check the code') : 'Sign in'}
-          variant="pri"
-          loading={busy}
-          onPress={resetting ? doReset : doSignIn}
-        />
-      </StickyBar>
     </View>
+  );
+}
+
+/** Google's four-colour G, for the outlined button. */
+function GoogleMark() {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 48 48">
+      <Path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <Path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <Path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <Path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 38.2 44 33 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </Svg>
   );
 }
 

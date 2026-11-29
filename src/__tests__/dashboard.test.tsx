@@ -89,7 +89,7 @@ describe('the takings card', () => {
     mockState.sales = [sale({ total: 1000 }), sale({ id: 's2', total: 500 })];
     render(<DashboardScreen />);
     expect(screen.getByTestId('takings')).toHaveTextContent('Sh 1,500');
-    expect(screen.getByText('2 sales · Sh 750 average')).toBeTruthy();
+    expect(screen.getByText('2 sales · profit Sh 1,500')).toBeTruthy();
   });
 
   it('says so plainly on a quiet day rather than showing an average of nothing', () => {
@@ -153,18 +153,18 @@ describe('the money tiles', () => {
   });
 });
 
-describe('Notifications', () => {
+describe('Needs you', () => {
   it('is absent entirely when nothing needs doing', () => {
     render(<DashboardScreen />);
-    expect(screen.queryByText('Notifications')).toBeNull();
+    expect(screen.queryByText('Needs you')).toBeNull();
   });
 
   it('appears when something does, and leads with the costliest to ignore', () => {
     mockState.sales = [sale({ due: 500, ts: iso(45) })];
     mockState.products = [{ id: 'p', name: 'Sugar', active: true, reorder: 5, qty: 1 }];
     render(<DashboardScreen />);
-    expect(screen.getByText('Notifications')).toBeTruthy();
-    expect(screen.getByText('1 sale over 30 days')).toBeTruthy();
+    expect(screen.getByText('Needs you')).toBeTruthy();
+    expect(screen.getByText('1 credit sale past due')).toBeTruthy();
   });
 
   it('caps the list and offers the rest, instead of growing without limit', () => {
@@ -175,7 +175,7 @@ describe('Notifications', () => {
     mockState.estimates = [{ id: 'e', status: 'open' }];
     render(<DashboardScreen />);
     // four things to do (open purchase orders no longer count — buying is direct), three shown
-    expect(screen.getByText('See all')).toBeTruthy();
+    expect(screen.getAllByText('See all ›').length).toBe(2);   // Needs you, and Latest sales
     expect(screen.queryByText('1 quotation open')).toBeNull();
   });
 });

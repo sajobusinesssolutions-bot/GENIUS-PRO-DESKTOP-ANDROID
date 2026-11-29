@@ -27,6 +27,8 @@ import { PinResetSheet } from '../components/PinResetSheet';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { roleName } from '../data/perms';
 import { verifyPin } from '../data/pinHash';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GP, DotGrid, BigCircle, BrandRow, LockDots, GpKeypad, LockedPill, useClock } from '../components/GpBrand';
 import type { RootStackParamList } from '../nav/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PinLock'>;
@@ -95,6 +97,64 @@ function PinKey({ k, onPress }: { k: string; onPress: () => void }) {
   );
 }
 
+/**
+ * The Lock: navy on top (logo, Locked, the clock, this shop, the prompt, the
+ * dots and a status line) and the keypad on a white sheet at the bottom.
+ */
+function LockLayout({ shop, switchable, onSwitch, branchRow, title, sub, pin, err, status, onKey, keypad = true, links }: {
+  shop: string; switchable: boolean; onSwitch: () => void; branchRow: React.ReactNode;
+  title: string; sub: string; pin: string; err: string; status?: string;
+  onKey: (k: string) => void; keypad?: boolean; links: { label: string; onPress: () => void }[];
+}) {
+  const insets = useSafeAreaInsets();
+  const clock = useClock();
+  return (
+    <View style={{ flex: 1, backgroundColor: GP.navy }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} bounces={false}>
+        <View style={{ flex: 1, paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: 30, overflow: 'hidden' }}>
+          <DotGrid />
+          <BigCircle size={300} style={{ top: -130, right: -120 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <BrandRow size={30} />
+            <LockedPill />
+          </View>
+          <View style={{ alignItems: 'center', marginTop: 18 }}>
+            <Text style={{ fontFamily: fonts.uiExtra, fontSize: 52, lineHeight: 58, color: '#fff', letterSpacing: -1.5 }}>{clock.time}</Text>
+            <Text style={{ fontFamily: fonts.ui, fontSize: 13.5, color: 'rgba(255,255,255,0.7)' }}>{clock.date}</Text>
+          </View>
+          <View style={{ alignItems: 'center', marginTop: 18 }}>
+            <Text style={{ fontFamily: fonts.uiSemi, fontSize: 12.5, color: 'rgba(255,255,255,0.65)' }}>This shop</Text>
+            <Text numberOfLines={1} style={{ fontFamily: fonts.uiExtra, fontSize: 22, color: '#fff', textTransform: 'uppercase', letterSpacing: 0.4, marginTop: 3 }}>{shop}</Text>
+            {switchable ? (
+              <Pressable hitSlop={8} onPress={onSwitch} accessibilityRole="link" style={{ minHeight: 32, justifyContent: 'center' }}>
+                <Text style={{ fontFamily: fonts.uiBold, fontSize: 12.5, color: '#9cc3ff' }}>Switch business</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          {branchRow}
+          <View style={{ alignItems: 'center', marginTop: 14 }}>
+            <Text style={{ fontFamily: fonts.uiBold, fontSize: 17, color: '#fff' }}>{title}</Text>
+            <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: 'rgba(255,255,255,0.68)', marginTop: 4, textAlign: 'center', paddingHorizontal: 20 }}>{sub}</Text>
+          </View>
+          {keypad ? <View style={{ marginTop: 18 }}><LockDots filled={pin.length} error={!!err} /></View> : null}
+          <Text accessibilityLiveRegion="polite" style={{ textAlign: 'center', fontFamily: fonts.uiSemi, fontSize: 12.5, color: err ? '#ffb4ab' : 'rgba(255,255,255,0.7)', minHeight: 18, marginTop: 10 }}>{err || status || ''}</Text>
+        </View>
+
+        <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 20, paddingTop: 18, paddingBottom: insets.bottom + 12 }}>
+          {keypad ? <GpKeypad onKey={onKey} size={58} gap={8} /> : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 20, marginTop: keypad ? 8 : 0 }}>
+            {links.map((l) => (
+              <Pressable key={l.label} onPress={l.onPress} hitSlop={6} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
+                <Text style={{ fontFamily: fonts.uiBold, fontSize: 13, color: GP.blue }}>{l.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
 export default function PinLockScreen({ navigation }: Props) {
   const { colors } = useTheme();
   const { db, login, updateUser, setWarehouse } = useAppData();
@@ -148,6 +208,14 @@ export default function PinLockScreen({ navigation }: Props) {
     if (login(user.id, next)) navigation.replace('Main');
     else fail('That PIN is not right.');
   }
+
+  function onKey(k: string) {
+    if (k === 'del') { setPin(pin.slice(0, -1)); return; }
+    if (k === 'clear') { setPin(''); return; }
+    press(k);
+  }
+  const shopName = db?.firm.name || 'This shop';
+  const toSignIn = { label: 'Sign in with account', onPress: () => navigation.navigate('SignIn' as never) };
 
   function press(d: string) {
     if (pin.length >= 4) return;
@@ -206,7 +274,7 @@ export default function PinLockScreen({ navigation }: Props) {
   );
 
   const branchRow = branches.length > 1 ? (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 10 }}>
       {branches.map((w) => {
         const off = w.active === false;
         const on = w.id === here && !off;
@@ -217,14 +285,14 @@ export default function PinLockScreen({ navigation }: Props) {
             onPress={() => { try { setWarehouse(w.id); } catch { /* refused */ } }}
             android_ripple={{ color: colors.accentSoft }}
             style={({ pressed }) => ({
-              paddingVertical: 8, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1.4,
-              borderColor: on ? colors.accent : colors.line,
-              backgroundColor: off ? colors.sunk : on ? colors.accentSoft : colors.surface,
+              paddingVertical: 8, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1,
+              borderColor: on ? '#fff' : 'rgba(255,255,255,0.3)',
+              backgroundColor: on ? 'rgba(255,255,255,0.16)' : 'transparent',
               opacity: off ? 0.6 : pressed ? 0.72 : 1,
               transform: [{ scale: pressed && !off ? 0.96 : 1 }],
             })}
           >
-            <Text style={{ fontFamily: fonts.uiSemi, fontSize: 12.5, color: off ? colors.faint : on ? colors.accent : colors.soft, textDecorationLine: off ? 'line-through' : 'none' }}>
+            <Text style={{ fontFamily: fonts.uiSemi, fontSize: 12.5, color: off ? 'rgba(255,255,255,0.45)' : on ? '#fff' : 'rgba(255,255,255,0.75)', textDecorationLine: off ? 'line-through' : 'none' }}>
               {w.name}{off ? ' · disabled' : ''}
             </Text>
           </Pressable>
@@ -236,38 +304,16 @@ export default function PinLockScreen({ navigation }: Props) {
   const ownerNoPin = users.find((u) => u.role === 'owner' && !u.pin);
   if (!user && !picking) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <View style={{ paddingHorizontal: 16, paddingTop: 52 }}>{shopHead}{branchRow}</View>
-        <View style={{ alignItems: 'center', paddingTop: 26 }}>
-          <Logo size={58} />
-          <Text style={{ fontFamily: fonts.uiExtra, fontSize: 18, color: colors.ink, marginTop: 14 }}>Enter your PIN</Text>
-          <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: colors.faint, marginTop: 5 }}>Your PIN opens your own profile.</Text>
-        </View>
-        <PinDots filled={pin.length} error={!!err} />
-        <Text style={{ textAlign: 'center', fontFamily: fonts.uiSemi, fontSize: 12.5, color: colors.danger, minHeight: 18 }}>{err}</Text>
-        <View style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: 26 }}>
-          <View style={{ alignSelf: 'center', width: '100%', maxWidth: 320, paddingHorizontal: 20 }}>
-            {[['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['', '0', 'del']].map((row, r) => (
-              <View key={r} style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 }}>
-                {row.map((k, i) => <PinKey key={i} k={k} onPress={() => (k === 'del' ? setPin(pin.slice(0, -1)) : press(k))} />)}
-              </View>
-            ))}
-          </View>
-          {ownerNoPin ? (
-            <Pressable onPress={() => { setSelected(ownerNoPin.id); setPin(''); setFirst(''); }} hitSlop={8} style={{ alignSelf: 'center', paddingVertical: 6 }}>
-              <Text style={{ fontFamily: fonts.uiBold, fontSize: 12.5, color: colors.accent }}>Owner: choose your PIN</Text>
-            </Pressable>
-          ) : null}
-          <Pressable
-            onPress={() => { setPicking(true); setPin(''); setErr(''); }}
-            hitSlop={10}
-            style={({ pressed }) => ({ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: pressed ? colors.accentSoft : 'transparent' })}
-          >
-            <Icon name="mail" size={16} color={colors.accent} />
-            <Text style={{ fontFamily: fonts.uiBold, fontSize: 12.5, color: colors.accent }}>Forgot PIN? Reset with an email code</Text>
-          </Pressable>
-        </View>
-      </View>
+      <LockLayout
+        shop={shopName} switchable={!!account} onSwitch={() => navigation.navigate('Businesses' as never)} branchRow={branchRow}
+        title="Enter your PIN" sub="Your PIN opens your own profile."
+        pin={pin} err={err} onKey={onKey}
+        links={[
+          ...(ownerNoPin ? [{ label: 'Owner: choose your PIN', onPress: () => { setSelected(ownerNoPin.id); setPin(''); setFirst(''); } }] : []),
+          { label: 'Forgot PIN? Reset with an email code', onPress: () => { setPicking(true); setPin(''); setErr(''); } },
+          toSignIn,
+        ]}
+      />
     );
   }
 
@@ -306,54 +352,19 @@ export default function PinLockScreen({ navigation }: Props) {
       : 'Enter your PIN';
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={{ paddingHorizontal: 16, paddingTop: 52 }}>{shopHead}{branchRow}</View>
-      <View style={{ alignItems: 'center', paddingTop: 22 }}>
-        <Avatar name={user.name} id={user.id} size={70} />
-        <Text style={{ fontFamily: fonts.uiExtra, fontSize: 18, color: colors.ink, marginTop: 14 }}>{user.name}</Text>
-        <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: colors.faint, marginTop: 5, textAlign: 'center', paddingHorizontal: 30 }}>
-          {cap(user.role)} · {prompt}
-        </Text>
-        {users.length > 1 ? (
-          <Pressable onPress={() => { setSelected(''); setPin(''); setFirst(''); setPicking(false); }} hitSlop={8} style={({ pressed }) => ({ marginTop: 10, opacity: pressed ? 0.65 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-            <Text style={{ fontFamily: fonts.uiBold, fontSize: 12.5, color: colors.accent }}>Back to the PIN pad</Text>
-          </Pressable>
-        ) : null}
-      </View>
-      {staffWithoutPin ? (
-        <Pressable onPress={forgot} hitSlop={8} style={{ alignSelf: 'center', marginTop: 18 }}>
-          <Text style={{ fontFamily: fonts.uiBold, fontSize: 12.5, color: colors.accent }}>Reset it with an email code</Text>
-        </Pressable>
-      ) : (
-        <>
-          <PinDots filled={pin.length} error={!!err} />
-          <Text style={{ textAlign: 'center', fontFamily: fonts.uiSemi, fontSize: 12.5, color: colors.danger, minHeight: 18 }}>
-            {err}
-          </Text>
-        </>
-      )}
-      <View style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: 26 }}>
-        {staffWithoutPin ? null : (
-          <View style={{ alignSelf: 'center', width: '100%', maxWidth: 320, paddingHorizontal: 20 }}>
-            {[['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['', '0', 'del']].map((row, r) => (
-              <View key={r} style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 }}>
-                {row.map((k, i) => <PinKey key={i} k={k} onPress={() => (k === 'del' ? setPin(pin.slice(0, -1)) : press(k))} />)}
-              </View>
-            ))}
-          </View>
-        )}
-        {!choosing ? (
-          <Pressable
-            onPress={forgot}
-            hitSlop={10}
-            style={({ pressed }) => ({ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: pressed ? colors.accentSoft : 'transparent' })}
-          >
-            <Icon name="mail" size={16} color={colors.accent} />
-            <Text style={{ fontFamily: fonts.uiBold, fontSize: 12.5, color: colors.accent }}>Forgot PIN? Reset with an email code</Text>
-          </Pressable>
-        ) : null}
-      </View>
+    <>
+      <LockLayout
+        shop={shopName} switchable={!!account} onSwitch={() => navigation.navigate('Businesses' as never)} branchRow={branchRow}
+        title={user.name} sub={cap(user.role) + ' · ' + prompt}
+        pin={pin} err={err} onKey={onKey} keypad={!staffWithoutPin}
+        links={[
+          ...(staffWithoutPin ? [{ label: 'Reset it with an email code', onPress: forgot }] : []),
+          ...(!choosing ? [{ label: 'Forgot PIN? Reset with an email code', onPress: forgot }] : []),
+          ...(users.length > 1 ? [{ label: 'Back to the PIN pad', onPress: () => { setSelected(''); setPin(''); setFirst(''); setPicking(false); } }] : []),
+          toSignIn,
+        ]}
+      />
       <PinResetSheet visible={resetOpen} email={ownerEmail} onClose={() => setResetOpen(false)} onDone={resetDone} />
-    </View>
+    </>
   );
 }

@@ -14,6 +14,7 @@
 import { q } from './db.js';
 import { readAccess } from './tokens.js';
 import { developer } from './admin.js';
+import { bill } from './saljoebilling.js';
 
 const fail = (reply, status, error, message) => reply.code(status).send({ error, message });
 const money = (v) => (v === null || v === undefined || v === '' ? null : Math.max(0, Math.round(Number(v) || 0)));
@@ -95,6 +96,10 @@ export default async function licensingRoutes(app) {
        values ($1, $2, $3, $4, $5, $6, coalesce($7::timestamptz, now()), $8) returning id`,
       [acc.id, licenceId, amount, String(req.body?.currency || 'UGX').slice(0, 8).toUpperCase(),
        String(req.body?.method || '').slice(0, 40) || null, String(req.body?.note || '').slice(0, 300) || null, when, dev.email]);
+    /* the money in SALJOE TECH's books too: a receipt against the newest invoice owing */
+    bill({ product: 'genius', kind: 'payment', accountId: acc.id, paid: amount,
+      method: /momo|mtn|airtel|mobile/i.test(String(req.body?.method || '')) ? 'momo' : /bank/i.test(String(req.body?.method || '')) ? 'bank' : 'cash',
+      note: String(req.body?.note || req.body?.method || '').slice(0, 120) || null, ref: `licence_payment:${rows[0].id}` });
     return { ok: true, id: rows[0].id };
   });
 

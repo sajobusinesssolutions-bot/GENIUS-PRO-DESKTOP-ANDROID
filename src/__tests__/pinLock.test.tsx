@@ -53,7 +53,7 @@ it('with several profiles, shows only a PIN pad and the PIN finds the person', (
   expect(screen.getByText('Amar Shop')).toBeTruthy();
   expect(screen.queryByText('Grace')).toBeNull();
   type('1111');
-  act(() => { jest.runAllTimers(); });
+  act(() => { jest.advanceTimersByTime(1000); });
   expect(mockLogin).toHaveBeenCalledWith('c', '1111');
   expect(nav.replace).toHaveBeenCalledWith('Main');
 });
@@ -64,10 +64,10 @@ it('has a new owner choose a PIN, twice, instead of an unchosen 0000', () => {
   renderIt();
   expect(screen.getByText(/Choose a four-digit PIN/)).toBeTruthy();
   type('4321');
-  act(() => { jest.runAllTimers(); });
+  act(() => { jest.advanceTimersByTime(1000); });
   expect(screen.getByText(/Type the same PIN again/)).toBeTruthy();
   type('4321');
-  act(() => { jest.runAllTimers(); });
+  act(() => { jest.advanceTimersByTime(1000); });
   expect(mockUpdateUser).toHaveBeenCalledWith('o', { pin: '4321' });
   expect(nav.replace).toHaveBeenCalledWith('Main');
 });
@@ -76,9 +76,9 @@ it('starts again when the second PIN does not match', () => {
   mockDb.users = [{ id: 'o', name: 'Amar', role: 'owner', pin: '', active: true }];
   renderIt();
   type('4321');
-  act(() => { jest.runAllTimers(); });
+  act(() => { jest.advanceTimersByTime(1000); });
   type('9999');
-  act(() => { jest.runAllTimers(); });
+  act(() => { jest.advanceTimersByTime(1000); });
   expect(mockUpdateUser).not.toHaveBeenCalled();
 });
 

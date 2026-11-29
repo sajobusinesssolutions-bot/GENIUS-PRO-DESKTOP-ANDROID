@@ -31,6 +31,7 @@ import businessRemoveRoutes from './businessremove.js';
 import schoolBookRoutes from './schoolbooks.js';
 import saccoLicenceRoutes from './saccolicences.js';
 import siteChatRoutes from './sitechat.js';
+import billingRoutes from './saljoebilling.js';   // every subscription into SALJOE TECH's books
 
 const app = Fastify({
   logger: {
@@ -95,6 +96,7 @@ await app.register(async (scope) => {
 await app.register(googleRoutes);
 await app.register(syncRoutes);
 await app.register(adminRoutes);
+await app.register(billingRoutes);
 // the console's subscription tools: payments received, client fees, reset and reinstate
 await app.register(licensingRoutes);
 // Your businesses: vouchers this week, last used, rename

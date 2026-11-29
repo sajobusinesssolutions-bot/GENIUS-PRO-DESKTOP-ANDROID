@@ -19,6 +19,7 @@ import { q } from './db.js';
 import { whoami } from './sync.js';
 import { developer } from './admin.js';
 import * as momopay from './momopay.js';
+import { bill } from './saljoebilling.js';
 import { sendRanged } from './sendranged.js';
 
 /* SACCO Manager's updates: latest.yml, the installer and its blockmap (scripts/publish-sacco.sh in the app uploads them) */
@@ -89,7 +90,8 @@ async function licenceOf(accountId) {
   const l = (await q(`select * from sacco_licences where account_id = $1 and status = 'active' and (expires_at is null or expires_at > now())
     order by expires_at desc nulls first limit 1`, [accountId])).rows[0];
   if (l) return { state: 'licensed', tier: l.tier, term: l.term || (l.expires_at ? null : 'lifetime'), maxCustomers: l.max_customers, expires_at: l.expires_at };
-  await q('insert into sacco_trials (account_id) values ($1) on conflict do nothing', [accountId]);
+  const fresh = (await q('insert into sacco_trials (account_id) values ($1) on conflict do nothing returning account_id', [accountId])).rows[0];
+  if (fresh) bill({ product: 'sacco', kind: 'signup', accountId, plan: 'Trial', ref: `sacco_signup:${accountId}` });
   const t = (await q('select started_at from sacco_trials where account_id = $1', [accountId])).rows[0];
   const ends = new Date(new Date(t.started_at).getTime() + TRIAL_DAYS * 864e5);
   if (ends > new Date()) return { state: 'trial', tier: 'professional', term: 'trial', expires_at: ends.toISOString() };
@@ -167,6 +169,9 @@ export default async function saccoLicenceRoutes(app) {
         if (won) {
           const lic = await grantLicence(p.account_id, { tier: p.tier, term: p.term, amount: Number(p.amount), note: `Bought in the app: ${p.network === 'mtn' ? 'MTN' : 'Airtel'} ${p.phone}, ${st.txn || p.ref}`, by: 'mobile money' });
           await q('update sacco_purchases set licence_id = $2 where id = $1', [p.id, lic.id]);
+          bill({ product: 'sacco', kind: 'purchase', accountId: p.account_id, plan: `${TIERS[p.tier] ? TIERS[p.tier].label : p.tier} ${TERMS[p.term] ? TERMS[p.term].label : p.term}`,
+            amount: Number(p.amount), paid: Number(p.amount), method: 'momo', phone: p.phone,
+            note: `${p.network === 'mtn' ? 'MTN' : 'Airtel'} ${p.phone} · ${st.txn || p.ref}`, ref: `sacco_purchase:${p.id}` });
         }
         p.status = 'paid';
       } else if (st.state === 'failed') {
@@ -191,7 +196,10 @@ export default async function saccoLicenceRoutes(app) {
     const tier = TIERS[req.body?.tier] ? req.body.tier : 'professional', term = TERMS[req.body?.term] ? req.body.term : '1y';
     const listed = (await q('select price from sacco_prices where tier = $1 and term = $2', [tier, term])).rows[0];
     const amount = req.body?.amount === undefined || req.body?.amount === null || req.body?.amount === '' ? (listed ? Number(listed.price) : null) : Math.max(0, Math.round(Number(req.body.amount) || 0));
-    return grantLicence(acc.id, { tier, term, maxCustomers: req.body?.maxCustomers, amount, note: req.body?.note, by: dev.email });
+    const lic = await grantLicence(acc.id, { tier, term, maxCustomers: req.body?.maxCustomers, amount, note: req.body?.note, by: dev.email });
+    bill({ product: 'sacco', kind: 'licence', accountId: acc.id, plan: `${TIERS[tier].label} ${TERMS[term].label}`, amount: amount || 0,
+      note: req.body?.note || null, ref: lic && lic.id ? `sacco_licence:${lic.id}` : null });
+    return lic;
   });
   app.post('/v1/admin/sacco/licences/:id/revoke', async (req, reply) => {
     if (!(await developer(req, reply))) return reply;

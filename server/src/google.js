@@ -17,6 +17,7 @@ import { q } from './db.js';
 import { issueSession, normalise } from './auth.js';
 import { allowedRedirect } from './redirect.js';
 import { whoami } from './sync.js';
+import { bill } from './saljoebilling.js';
 
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -134,6 +135,7 @@ export default async function googleRoutes(app) {
           [email, claims.name || email.split('@')[0], claims.sub],
         );
         account = created.rows[0];
+        bill({ product: 'genius', kind: 'signup', accountId: account.id, ref: `genius_signup:${account.id}` });
         await q(
           `insert into licences (account_id, plan, term, seats, status, expires_at)
            values ($1, 'trial', 'monthly', $2, 'trial', now() + ($3 || ' days')::interval)`,

@@ -15,6 +15,7 @@ import { createHash, randomInt, randomBytes, timingSafeEqual } from 'node:crypto
 import { q, tx } from './db.js';
 import { sendCode, mailConfigured } from './mail.js';
 import { issueAccess, readAccess, newRefresh, hashRefresh, refreshMatches } from './tokens.js';
+import { bill, productOf } from './saljoebilling.js';
 
 const OTP_TTL = Number(process.env.OTP_TTL || 600);
 const MAX_OTP_TRIES = 5;
@@ -255,6 +256,9 @@ export default async function authRoutes(app) {
         );
         return acct;
       });
+      /* a new subscriber: a client in SALJOE TECH's books (saljoebilling.js) */
+      const product = productOf(req.body?.app);
+      bill({ product, kind: 'signup', accountId: account.id, phone: phone || null, ref: `${product}_signup:${account.id}` });
       return issueSession(account, req.body?.device || 'first device');
     } catch (e) {
       if (e.code === '23505') {

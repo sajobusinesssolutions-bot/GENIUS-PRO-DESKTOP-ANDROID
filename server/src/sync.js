@@ -188,7 +188,7 @@ async function refuseOldApp(req, reply, businessId) {
  * interval. One API process holds every waiter, so a push here wakes them.
  */
 const waiters = new Map();   // business id -> Set of { device, wake }
-function wakeWaiters(businessId, seq, fromDevice) {
+export function wakeWaiters(businessId, seq, fromDevice) {   // exported for saljoebilling.js
   const set = waiters.get(businessId);
   if (!set) return;
   for (const w of [...set]) if (w.device !== fromDevice) w.wake(seq);
