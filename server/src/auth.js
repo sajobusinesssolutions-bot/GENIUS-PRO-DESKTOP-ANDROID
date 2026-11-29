@@ -258,7 +258,7 @@ export default async function authRoutes(app) {
       });
       /* a new subscriber: a client in SALJOE TECH's books (saljoebilling.js) */
       const product = productOf(req.body?.app);
-      bill({ product, kind: 'signup', accountId: account.id, phone: phone || null, ref: `${product}_signup:${account.id}` });
+      bill({ product, kind: 'signup', accountId: account.id, plan: 'Free trial', phone: phone || null, ref: `${product}_signup:${account.id}` });
       return issueSession(account, req.body?.device || 'first device');
     } catch (e) {
       if (e.code === '23505') {

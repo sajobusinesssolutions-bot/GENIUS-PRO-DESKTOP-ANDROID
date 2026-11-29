@@ -135,7 +135,7 @@ export default async function googleRoutes(app) {
           [email, claims.name || email.split('@')[0], claims.sub],
         );
         account = created.rows[0];
-        bill({ product: 'genius', kind: 'signup', accountId: account.id, ref: `genius_signup:${account.id}` });
+        bill({ product: 'genius', kind: 'signup', accountId: account.id, plan: 'Free trial', ref: `genius_signup:${account.id}` });
         await q(
           `insert into licences (account_id, plan, term, seats, status, expires_at)
            values ($1, 'trial', 'monthly', $2, 'trial', now() + ($3 || ' days')::interval)`,

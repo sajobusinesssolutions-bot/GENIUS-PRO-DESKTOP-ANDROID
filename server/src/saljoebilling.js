@@ -72,6 +72,7 @@ async function migrate() {
     sale_id text, sale_no text,
     created_at timestamptz not null default now(),
     sent_at timestamptz)`);
+  await q(`alter table billing_events add column if not exists expires_at timestamptz`);   // when the plan/trial runs out
   /* each source billed once; several events with no ref are allowed (a unique index lets nulls repeat) */
   await q('create unique index if not exists billing_events_ref on billing_events (ref)');
   /* which customer (and service item) each business already has, so they are written once */
@@ -101,13 +102,14 @@ export async function bill(ev) {
     await migrate();
     const acc = ev.accountId ? (await q('select id, email, name, phone from accounts where id = $1', [ev.accountId])).rows[0] : null;
     await q(
-      `insert into billing_events (product, kind, account_id, name, email, phone, plan, amount, paid, method, ref, note)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+      `insert into billing_events (product, kind, account_id, name, email, phone, plan, amount, paid, method, ref, note, expires_at)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
        on conflict (ref) do nothing`,
       [PRODUCTS[ev.product] ? ev.product : 'genius', ev.kind, acc ? String(acc.id) : (ev.accountId ? String(ev.accountId) : null),
         (acc && acc.name) || ev.name || null, (acc && acc.email) || ev.email || null, ev.phone || (acc && acc.phone) || null,
         ev.plan || null, Math.max(0, Math.round(Number(ev.amount) || 0)), Math.max(0, Math.round(Number(ev.paid) || 0)),
-        ev.method || null, ev.ref || null, ev.note ? String(ev.note).slice(0, 300) : null]);
+        ev.method || null, ev.ref || null, ev.note ? String(ev.note).slice(0, 300) : null,
+        ev.expires ? new Date(ev.expires) : null]);
     drain().catch(() => {});
   } catch (e) {
     console.error('[billing] could not record', ev && ev.kind, e.message);
@@ -176,18 +178,29 @@ async function send(ev, biz, book) {
   let n = 0;
   const op = (kind, payload) => ops.push({ opId: `bill-${ev.id}-${++n}`, kind, payload });
 
-  /* the subscriber, once per business */
+  /* the subscriber. Created once, then refreshed on each event so the customer card under Parties
+     always shows the current plan and when it runs out — the licence expiry you monitor there. */
   let party = null;
   if (ev.account_id) {
     party = (await q('select party_id from billing_parties where business_id = $1 and product = $2 and account_id = $3',
       [biz.id, ev.product, ev.account_id])).rows[0]?.party_id || null;
-    if (!party) {
-      party = `cus_${ev.product}_${String(ev.account_id).replace(/[^a-z0-9]/gi, '').slice(0, 24)}`;
+    const fresh = !party;
+    if (!party) party = `cus_${ev.product}_${String(ev.account_id).replace(/[^a-z0-9]/gi, '').slice(0, 24)}`;
+    // Write the subscriber the first time, and refresh it whenever the plan runs to a new date, so
+    // its card under Parties shows the current plan and expiry. A bare payment changes neither, so it
+    // leaves the record alone (one customer record, upserted only when there is something new to show).
+    if (fresh || ev.expires_at) {
       const name = ev.name || (ev.email ? ev.email.split('@')[0] : 'Subscriber');
+      const since = ((await q('select min(created_at) as t from billing_events where account_id = $1 and product = $2', [ev.account_id, ev.product])).rows[0]?.t) || ev.created_at;
+      const expiryDay = ev.expires_at ? iso(ev.expires_at).slice(0, 10) : null;
+      const planBit = ev.plan ? ` · ${ev.plan}` : '';
+      const expiryBit = expiryDay ? (new Date(ev.expires_at) < new Date() ? ` · expired ${expiryDay}` : ` · until ${expiryDay}`) : '';
       op('record.upsert', { coll: 'parties', recId: party, doc: {
         id: party, name: `${name} (${label})`, type: 'customer', phone: ev.phone || '', email: ev.email || '',
         address: `${label} subscriber · ${ev.email || 'no email'}`,
-        openingBalance: 0, creditLimit: 0, points: 0, active: true, openingDate: ts.slice(0, 10),
+        note: `${label}${planBit}${expiryBit}`,
+        subscriptionProduct: label, subscriptionPlan: ev.plan || null, subscriptionExpires: expiryDay,
+        openingBalance: 0, creditLimit: 0, points: 0, active: true, openingDate: iso(since).slice(0, 10),
       } });
     }
   }
@@ -292,7 +305,7 @@ export default async function billingRoutes(app) {
     /* the developer's own businesses: SALJOE TECH's books are one of them */
     const businesses = (await q(`select b.id, b.name from businesses b join accounts a on a.id = b.account_id
       where lower(a.email) = lower($1) and b.status = 'active' and b.archive_of is null order by b.name`, [dev.email])).rows;
-    const events = (await q(`select id, product, kind, name, email, plan, amount, paid, method, status, error, sale_no, created_at, sent_at
+    const events = (await q(`select id, product, kind, name, email, plan, amount, paid, method, status, error, sale_no, expires_at, created_at, sent_at
       from billing_events order by id desc limit 200`)).rows.map((e) => ({ ...e, amount: Number(e.amount), paid: Number(e.paid) }));
     const counts = (await q(`select status, count(*)::int as n from billing_events group by status`)).rows;
     return { config, businesses, events, counts: Object.fromEntries(counts.map((c) => [c.status, c.n])), products: PRODUCTS };

@@ -278,12 +278,12 @@ function licenceTerms(body, reply) {
    (renewal plus installation; VAT is noted, not added — the invoice can be edited there). */
 async function billLicence(accountId, t) {
   if (t.plan === 'trial') return;
-  const lic = (await q('select id from licences where account_id = $1 order by started_at desc limit 1', [accountId])).rows[0];
+  const lic = (await q('select id, expires_at from licences where account_id = $1 order by started_at desc limit 1', [accountId])).rows[0];
   const amount = (Number(t.renewalFee) || 0) + (Number(t.installationFee) || 0);
   const plan = `${t.plan === 'pro' ? 'Pro' : 'Starter'} ${t.term === 'lifetime' ? 'lifetime' : t.days ? t.days + ' days' : ''}`.trim();
   await bill({ product: 'genius', kind: 'licence', accountId, plan, amount,
     note: [t.installationFee ? `installation ${t.installationFee}` : null, t.renewalFee ? `renewal ${t.renewalFee}` : null, t.vatRate ? `VAT ${t.vatRate}% not added` : null].filter(Boolean).join(' · ') || null,
-    ref: lic ? `genius_licence:${lic.id}` : null });
+    expires: lic && lic.expires_at, ref: lic ? `genius_licence:${lic.id}` : null });
 }
 
 /**
@@ -536,7 +536,7 @@ export default async function adminRoutes(app) {
     }
     const id = rows[0].id;
     const until = await grant(id, terms, dev.email);
-    if (created) bill({ product: 'genius', kind: 'signup', accountId: id, ref: `genius_signup:${id}` });
+    if (created) bill({ product: 'genius', kind: 'signup', accountId: id, plan: 'Free trial', ref: `genius_signup:${id}` });
     await billLicence(id, terms);
 
     let invited = false;

@@ -171,7 +171,7 @@ export default async function geniusBuyRoutes(app) {
           [p.account_id, lic ? lic.id : null, Number(p.amount), p.network === 'mtn' ? 'MTN MoMo' : 'Airtel Money', `${PLANS[p.plan].label} ${TERMS[p.term].label}${st.txn ? ' · ' + st.txn : ''}`]);
       } catch { /* licensing.js not installed: the licence stands */ }
       await q('update genius_purchases set expires_at = $2 where id = $1', [p.id, expires]);
-      bill({ product: 'genius', kind: 'purchase', accountId: p.account_id, plan: `${PLANS[p.plan].label} ${TERMS[p.term].label}`,
+      bill({ product: 'genius', kind: 'purchase', accountId: p.account_id, plan: `${PLANS[p.plan].label} ${TERMS[p.term].label}`, expires,
         amount: Number(p.amount), paid: Number(p.amount), method: 'momo', phone: p.phone,
         note: `${p.network === 'mtn' ? 'MTN' : 'Airtel'} ${p.phone}${st.txn ? ' · ' + st.txn : ''}`, ref: `genius_purchase:${p.id}` });
     }

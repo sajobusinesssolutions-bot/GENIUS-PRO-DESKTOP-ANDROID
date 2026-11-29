@@ -105,7 +105,7 @@ async function licenceOf(accountId) {
     and (expires_at is null or expires_at > now()) order by expires_at desc nulls first limit 1`, [accountId])).rows[0];
   if (l) { const plan = planOf(l.plan); return { state: 'licensed', plan, term: termOf(l), edition: plan === 'basic' ? 'finance' : 'both', schools: l.schools, expires_at: l.expires_at }; }
   const fresh = (await q('insert into school_trials (account_id) values ($1) on conflict do nothing returning account_id', [accountId])).rows[0];
-  if (fresh) bill({ product: 'tallix', kind: 'signup', accountId, plan: 'Trial', ref: `tallix_signup:${accountId}` });
+  if (fresh) bill({ product: 'tallix', kind: 'signup', accountId, plan: 'Pro trial', expires: new Date(Date.now() + TRIAL_DAYS * 864e5), ref: `tallix_signup:${accountId}` });
   const t = (await q('select started_at from school_trials where account_id = $1', [accountId])).rows[0];
   const ends = new Date(new Date(t.started_at).getTime() + TRIAL_DAYS * 864e5);
   const last = (await q(`select expires_at from school_licences where account_id = $1 order by started_at desc limit 1`, [accountId])).rows[0];
@@ -245,7 +245,7 @@ export default async function schoolBookRoutes(app) {
           await q('update school_purchases set licence_id = $2 where id = $1', [p.id, lic.id]);
           bill({ product: 'tallix', kind: 'purchase', accountId: p.account_id, plan: `${p.plan === 'basic' ? 'Basic' : 'Pro'} ${TERMS[p.term] ? TERMS[p.term].label : p.term}`,
             amount: Number(p.amount), paid: Number(p.amount), method: 'momo', phone: p.phone,
-            note: `${p.network === 'mtn' ? 'MTN' : 'Airtel'} ${p.phone} · ${st.txn || p.ref}`, ref: `tallix_purchase:${p.id}` });
+            note: `${p.network === 'mtn' ? 'MTN' : 'Airtel'} ${p.phone} · ${st.txn || p.ref}`, expires: lic.expires_at, ref: `tallix_purchase:${p.id}` });
         }
         p.status = 'paid';
       } else if (st.state === 'failed') {
@@ -391,7 +391,7 @@ export default async function schoolBookRoutes(app) {
     const amount = req.body?.amount === undefined || req.body?.amount === null || req.body?.amount === '' ? (listed ? Number(listed.price) : null) : Math.max(0, Math.round(Number(req.body.amount) || 0));
     const lic = await grantLicence(acc.id, { plan: req.body?.plan, term: req.body?.term, schools: req.body?.schools, amount, note: req.body?.note, by: dev.email });
     bill({ product: 'tallix', kind: 'licence', accountId: acc.id, plan: `${req.body?.plan === 'basic' ? 'Basic' : 'Pro'} ${TERMS[req.body?.term] ? TERMS[req.body.term].label : '1 year'}`,
-      amount: amount || 0, note: req.body?.note || null, ref: lic && lic.id ? `tallix_licence:${lic.id}` : null });
+      amount: amount || 0, note: req.body?.note || null, expires: lic && lic.expires_at, ref: lic && lic.id ? `tallix_licence:${lic.id}` : null });
     return lic;
   });
   /* every account that uses Tallix — seen checking its licence, on a trial, licensed or keeping a book here —

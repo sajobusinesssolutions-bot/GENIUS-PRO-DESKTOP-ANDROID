@@ -133,3 +133,20 @@ test('the console lists what was sent', async () => {
   assert.ok(r.body.events.length >= 4);
   assert.ok(r.body.events.every((e) => e.status === 'sent'));
 });
+
+test('a licence carries its expiry, and the customer card shows the plan and when it runs out', async () => {
+  const ACC = '55555555-5555-4555-8555-555555555555';
+  await q(`insert into accounts (id, email, name, phone) values ($1, 'mgr@victoria-sacco.ug', 'Victoria SACCO', '0781234567')`, [ACC]);
+  const until = new Date(Date.now() + 365 * 864e5);
+  await billing.bill({ product: 'sacco', kind: 'licence', accountId: ACC, plan: 'Professional 1 year', amount: 900000, expires: until, ref: 'sacco_licence:777' });
+  await billing.drain();
+  const e = await event('sacco_licence:777');
+  assert.equal(e.status, 'sent');
+  assert.ok(e.expires_at && Math.abs(new Date(e.expires_at) - until) < 2000, 'the event keeps the expiry date');
+  const ops = await opsOf();
+  const card = ops.filter((o) => o.kind === 'record.upsert' && o.payload.coll === 'parties' && /Victoria SACCO/.test(o.payload.doc.name)).at(-1).payload.doc;
+  assert.match(card.note, /SACCO Manager · Professional 1 year · until/);
+  assert.equal(card.subscriptionExpires, until.toISOString().slice(0, 10));
+  const r = await call('GET', '/v1/admin/billing');
+  assert.ok(r.body.events.some((x) => x.plan === 'Professional 1 year' && x.expires_at), 'the console lists the licence with its plan and expiry');
+});
