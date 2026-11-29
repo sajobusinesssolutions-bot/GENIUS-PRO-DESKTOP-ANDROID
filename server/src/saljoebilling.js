@@ -22,8 +22,20 @@
  * billed twice: `ref` is unique.
  */
 import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 import { q, pool } from './db.js';
 import { developer } from './admin.js';
+
+/* The ops table keys its rows by a uuid op_id, and device_id is a uuid too, so the billing device's
+   operations must carry real uuids (not readable tags like "bill-19-1" — that was rejected with
+   "invalid input syntax for type uuid"). A deterministic uuid from the stable tag keeps a retry free:
+   the same event makes the same op_id, which the unique (business_id, op_id) index dedupes. */
+function uuidFrom(tag) {
+  const h = crypto.createHash('sha1').update('saljoe-billing:' + tag).digest('hex');
+  const y = ((parseInt(h[16], 16) & 0x3) | 0x8).toString(16);   // uuid variant
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-${y}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+const DEVICE_UUID = uuidFrom('device');   // the billing "device", as a uuid for ops.device_id
 
 const PRODUCTS = {
   genius: 'Genius Pro',
@@ -247,8 +259,10 @@ async function send(ev, biz, book) {
     for (const o of ops) {
       await c.query(
         `insert into ops (business_id, op_id, branch_local, device_id, user_local, kind, client_ts, lamport, schema_v, payload)
-         values ($1,$2,null,$3,$4,$5,$6,0,$7,$8) on conflict (business_id, op_id) do nothing`,
-        [biz.id, o.opId, DEVICE, owner || null, o.kind, ts, schema, JSON.stringify(o.payload)]);
+         values ($1,$2,null,$3,null,$4,$5,0,$6,$7) on conflict (business_id, op_id) do nothing`,
+        // op_id a real uuid (from its stable tag); device_id the billing uuid; user_local null
+        // (the acting user rides in the payload, and this column is a uuid) — the books rebuild from payload.
+        [biz.id, uuidFrom(o.opId), DEVICE_UUID, o.kind, ts, schema, JSON.stringify(o.payload)]);
     }
     if (party && ev.account_id) {
       await c.query(`insert into billing_parties (business_id, product, account_id, party_id) values ($1,$2,$3,$4) on conflict do nothing`,
