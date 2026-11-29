@@ -19,6 +19,7 @@ import { q } from './db.js';
 import { whoami } from './sync.js';
 import { developer } from './admin.js';
 import * as momopay from './momopay.js';
+import { sendChatMail } from './mail.js';
 import { bill } from './saljoebilling.js';
 import { sendRanged } from './sendranged.js';
 
@@ -133,6 +134,28 @@ export default async function saccoLicenceRoutes(app) {
     try { token = await signLicence(me, { ...lic, institution: String(req.query?.institution || '').slice(0, 160) || null }); } catch (e) { req.log.error({ err: e.message }, 'sacco licence not signed'); }
     return { ...lic, now: new Date().toISOString(), email: me.email, token, offline_days: OFFLINE_DAYS };
   });
+  /* A password-reset code emailed on the app's behalf, so a SACCO never has to set up its own SMTP.
+     The app makes and keeps the code itself; this only delivers it. The signed-in account is the one
+     paying for the licence, so abuse is traceable; still, it is held to a few sends an hour and to a
+     plain reset-code template to one address. */
+  app.post('/v1/sacco/reset-mail', { config: { rateLimit: { max: 8, timeWindow: '1 hour' } } }, async (req, reply) => {
+    const me = await whoami(req, reply); if (!me) return reply;
+    const to = String(req.body?.to || '').trim().toLowerCase();
+    const code = String(req.body?.code || '').replace(/\D/g, '').slice(0, 8);
+    const sacco = String(req.body?.sacco || '').slice(0, 120).replace(/[\r\n]+/g, ' ').trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to) || code.length < 4) return reply.code(400).send({ error: 'malformed', message: 'A valid email and code are required.' });
+    const who = sacco ? `${sacco} (SACCO Manager)` : 'SACCO Manager';
+    try {
+      await sendChatMail({ to, subject: 'Your SACCO Manager password reset code',
+        text: `Someone asked to reset a ${who} password for this email.\n\nYour reset code is ${code}. It expires in 15 minutes.\n\nIf this was not you, you can ignore this email — the password stays unchanged.` });
+    } catch (e) {
+      if (e && e.message === 'mail_not_configured') return reply.code(503).send({ error: 'mail', message: 'Email is not available right now.' });
+      req.log.error({ err: e.message }, 'sacco reset-mail failed');
+      return reply.code(502).send({ error: 'mail', message: 'The reset email could not be sent.' });
+    }
+    return { sent: true };
+  });
+
   app.get('/v1/sacco/prices', async (req) => ({ buy: !!(sellKeys().mtn || sellKeys().airtel) && !(await momopay.testOnly(req, developer)), tiers: Object.fromEntries(Object.entries(TIERS).map(([k, v]) => [k, { label: v.label, about: v.about }])),
     terms: Object.fromEntries(Object.entries(TERMS).map(([k, v]) => [k, v.label])), prices: await prices(), offline_days: OFFLINE_DAYS, trial_days: TRIAL_DAYS }));
 
