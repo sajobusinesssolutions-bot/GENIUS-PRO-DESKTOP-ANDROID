@@ -87,7 +87,7 @@ export function refreshMatches(token, storedHash) {
  * the moment it goes out of signal.
  */
 export async function issueLicence({ account, licence, businesses }) {
-  const days = Number(process.env.LICENCE_TOKEN_TTL_DAYS || 30);
+  const days = Number(process.env.LICENCE_TOKEN_TTL_DAYS || 90);   // 90-day offline window for the till and phone
   const now = Math.floor(Date.now() / 1000);
   const key = await signingKey();
 
