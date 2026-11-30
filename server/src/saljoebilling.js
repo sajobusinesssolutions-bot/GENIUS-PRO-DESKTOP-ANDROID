@@ -269,6 +269,14 @@ async function send(ev, biz, book) {
   try {
     await c.query('begin');
     await c.query('select pg_advisory_xact_lock(hashtext($1))', ['ops:' + biz.id]);
+    // ops.device_id has a foreign key to devices(id): register the billing "device" once, under the
+    // billing business's own account, so the operations below are accepted (a made-up id was rejected
+    // with ops_device_id_fkey, leaving every event Waiting).
+    await c.query(
+      `insert into devices (id, account_id, name, kind, platform, refresh_hash, last_seen)
+       select $1, b.account_id, 'SALJOE billing', 'server', 'billing', '', now() from businesses b where b.id = $2
+       on conflict (id) do nothing`,
+      [DEVICE_UUID, biz.id]);
     for (const o of ops) {
       await c.query(
         `insert into ops (business_id, op_id, branch_local, device_id, user_local, kind, client_ts, lamport, schema_v, payload)

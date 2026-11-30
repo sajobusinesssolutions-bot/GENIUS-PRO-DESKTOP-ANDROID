@@ -24,6 +24,7 @@ await q(`insert into accounts (id, email, name, phone) values ($1, 'dev@saljoe.t
 await q(`create table businesses (id text primary key, name text, account_id uuid, status text default 'active', archive_of text)`);
 await q(`insert into businesses (id, name, account_id) values ('biz-saljoe', 'SALJOE TECH', $1), ('biz-shop', 'Kato Stores', $2)`, [DEV, OWNER]);
 await q('create table business_snapshots (business_id text primary key, data jsonb, gz bytea)');
+await q(`create table devices (id uuid primary key, account_id uuid, name text, kind text, platform text, refresh_hash text, last_seen timestamptz, session_id uuid, install_id text)`);
 await q(`create table ops (seq serial primary key, business_id text, op_id text, branch_local text, device_id text, user_local text, kind text,
   client_ts timestamptz, lamport int, schema_v int, payload jsonb, unique (business_id, op_id))`);
 
@@ -149,4 +150,13 @@ test('a licence carries its expiry, and the customer card shows the plan and whe
   assert.equal(card.subscriptionExpires, until.toISOString().slice(0, 10));
   const r = await call('GET', '/v1/admin/billing');
   assert.ok(r.body.events.some((x) => x.plan === 'Professional 1 year' && x.expires_at), 'the console lists the licence with its plan and expiry');
+});
+
+test('the billing device is registered so ops pass the devices foreign key', async () => {
+  const dev = (await q(`select id, account_id, kind, name from devices where name = 'SALJOE billing'`)).rows;
+  assert.equal(dev.length, 1, 'exactly one billing device, created once');
+  assert.equal(dev[0].kind, 'server');
+  // every billing op points at that device id
+  const ops = (await q(`select distinct device_id from ops where business_id = 'biz-saljoe'`)).rows;
+  assert.ok(ops.every((o) => o.device_id === dev[0].id), 'every billing op uses the registered device');
 });
