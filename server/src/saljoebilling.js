@@ -346,8 +346,10 @@ export default async function billingRoutes(app) {
     if (!(await developer(req, reply))) return reply;
     await migrate();
     const has = async (sql, id) => { try { return !!(await q(sql, [id])).rows[0]; } catch { return false; } };
+    const one = async (sql, id) => { try { return (await q(sql, [id])).rows[0] || null; } catch { return null; } };
+    const termLabel = (t) => t === '1y' ? '1 year' : t === '3y' ? '3 years' : t === 'lifetime' ? 'lifetime' : (t || '');
     const accts = (await q('select id from accounts order by created_at')).rows;
-    let n = 0;
+    let n = 0, lic = 0;
     for (const a of accts) {
       const sacco = await has('select 1 from sacco_trials where account_id = $1 union select 1 from sacco_licences where account_id = $1 limit 1', a.id);
       const tallix = await has('select 1 from school_trials where account_id = $1 union select 1 from school_licences where account_id = $1 limit 1', a.id);
@@ -355,7 +357,16 @@ export default async function billingRoutes(app) {
       if (tallix) await bill({ product: 'tallix', kind: 'signup', accountId: a.id, ref: `tallix_signup:${a.id}` });
       if (!sacco && !tallix) await bill({ product: 'genius', kind: 'signup', accountId: a.id, ref: `genius_signup:${a.id}` });
       n++;
+
+      // the current paid licence, so an already-active client shows its plan and expiry (same ref
+      // as the live hooks, so a licence already billed is not billed again)
+      const sl = await one(`select id, tier, term, amount, expires_at from sacco_licences where account_id = $1 and coalesce(status,'active') = 'active' order by expires_at desc nulls last limit 1`, a.id);
+      if (sl) { await bill({ product: 'sacco', kind: 'licence', accountId: a.id, plan: `${sl.tier || ''} ${termLabel(sl.term)}`.trim(), amount: Number(sl.amount) || 0, expires: sl.expires_at, ref: `sacco_licence:${sl.id}` }); lic++; }
+      const tl = await one(`select id, plan, term, amount, expires_at from school_licences where account_id = $1 and coalesce(status,'active') = 'active' order by expires_at desc nulls last limit 1`, a.id);
+      if (tl) { await bill({ product: 'tallix', kind: 'licence', accountId: a.id, plan: `${tl.plan === 'basic' ? 'Basic' : 'Pro'} ${termLabel(tl.term)}`.trim(), amount: Number(tl.amount) || 0, expires: tl.expires_at, ref: `tallix_licence:${tl.id}` }); lic++; }
+      const gl = await one(`select id, plan, term, expires_at from licences where account_id = $1 and coalesce(status,'active') = 'active' and plan is distinct from 'trial' order by started_at desc nulls last limit 1`, a.id);
+      if (gl) { await bill({ product: 'genius', kind: 'licence', accountId: a.id, plan: `${gl.plan || ''} ${termLabel(gl.term)}`.trim(), amount: 0, expires: gl.expires_at, ref: `genius_licence:${gl.id}` }); lic++; }
     }
-    return { ok: true, accounts: n };
+    return { ok: true, accounts: n, licences: lic };
   });
 }
