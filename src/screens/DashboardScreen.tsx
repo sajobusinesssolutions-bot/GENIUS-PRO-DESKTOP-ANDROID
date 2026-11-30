@@ -63,11 +63,6 @@ const LONG_SHIFT_HOURS = 6;
 /** Suggestions waved away with "Not now", for as long as the app is open. */
 const notNow = new Set<string>();
 
-const C = {
-  card: '#ffffff', line: '#e3e8ef', blue: GP.blue, navy: GP.navy, orange: GP.orange, green: GP.green,
-  greenSoft: '#e3f4ea', orangeSoft: '#fff0e6', blueSoft: '#e8f1fd', redSoft: '#fde8e8', red: '#c0392b', grey: '#c3cad6',
-};
-
 /* ---------------------------------------------------------------- */
 
 const DAY_SHORT = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -119,13 +114,15 @@ const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good 
 /* ---------------------------------------------------------------- */
 
 function Card({ children, style }: { children: React.ReactNode; style?: any }) {
-  return <View style={[{ backgroundColor: C.card, borderRadius: 8, borderWidth: 1, borderColor: C.line }, style]}>{children}</View>;
+  const { colors } = useTheme();
+  return <View style={[{ backgroundColor: colors.surface, borderRadius: 8, borderWidth: 1, borderColor: colors.line }, style]}>{children}</View>;
 }
 
 function SectionHead({ title, action, onAction, right }: { title: string; action?: string; onAction?: () => void; right?: React.ReactNode }) {
+  const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9, paddingHorizontal: 2, minHeight: 28 }}>
-      <Text style={{ fontFamily: fonts.uiBold, fontSize: 15, color: GP.ink }}>{title}</Text>
+      <Text style={{ fontFamily: fonts.uiBold, fontSize: 15, color: colors.ink }}>{title}</Text>
       {right}
       {action ? (
         <Pressable onPress={onAction} hitSlop={10} accessibilityRole="link" style={{ minHeight: 32, justifyContent: 'center' }}>
@@ -137,14 +134,15 @@ function SectionHead({ title, action, onAction, right }: { title: string; action
 }
 
 function PeriodSwitch({ value, onChange }: { value: Period; onChange: (v: Period) => void }) {
+  const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: '#eef1f5', borderRadius: 8, padding: 3 }}>
+    <View style={{ flexDirection: 'row', backgroundColor: colors.sunk, borderRadius: 8, padding: 3 }}>
       {PERIODS.map((p) => {
         const on = p.v === value;
         return (
           <Pressable key={p.v} onPress={() => onChange(p.v)} accessibilityRole="tab" accessibilityState={{ selected: on }}
-            style={{ paddingVertical: 6, paddingHorizontal: 13, borderRadius: 6, backgroundColor: on ? '#fff' : 'transparent', minHeight: 32, justifyContent: 'center' }}>
-            <Text style={{ fontFamily: on ? fonts.uiBold : fonts.uiSemi, fontSize: 12.5, color: on ? GP.navy : GP.mut }}>{p.l}</Text>
+            style={{ paddingVertical: 6, paddingHorizontal: 13, borderRadius: 6, backgroundColor: on ? colors.surface : 'transparent', minHeight: 32, justifyContent: 'center' }}>
+            <Text style={{ fontFamily: on ? fonts.uiBold : fonts.uiSemi, fontSize: 12.5, color: on ? colors.ink : colors.faint }}>{p.l}</Text>
           </Pressable>
         );
       })}
@@ -154,6 +152,7 @@ function PeriodSwitch({ value, onChange }: { value: Period; onChange: (v: Period
 
 /** Bars by slot, the figure over each; the busiest in orange, a tapped one picked. */
 function SlotBars({ days, selected, onSelect }: { days: { v: number; label: string; name: string }[]; selected: number | null; onSelect: (i: number) => void }) {
+  const { colors } = useTheme();
   const max = Math.max(1, ...days.map((d) => d.v));
   const top = days.reduce((b, d, i) => (d.v > days[b].v ? i : b), 0);
   const H = 96;
@@ -166,13 +165,13 @@ function SlotBars({ days, selected, onSelect }: { days: { v: number; label: stri
           <Pressable key={d.label + i} onPress={() => onSelect(i)} accessibilityRole="button"
             accessibilityLabel={'Show ' + d.name} accessibilityState={{ selected: picked }}
             style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
-            <Text numberOfLines={1} style={{ fontFamily: fonts.uiBold, fontSize: 10.5, color: d.v ? GP.ink : GP.mut, marginBottom: 4 }}>{d.v ? compact(d.v) : '0'}</Text>
+            <Text numberOfLines={1} style={{ fontFamily: fonts.uiBold, fontSize: 10.5, color: d.v ? colors.ink : colors.faint, marginBottom: 4 }}>{d.v ? compact(d.v) : '0'}</Text>
             <View style={{
               width: '78%', maxWidth: 34, height: Math.max(3, (d.v / max) * H), borderRadius: 4,
-              backgroundColor: busiest ? GP.orange : d.v ? GP.blue : '#dfe5ee',
+              backgroundColor: busiest ? GP.orange : d.v ? GP.blue : colors.line,
               opacity: selected != null && !picked ? 0.45 : 1,
             }} />
-            <Text numberOfLines={1} style={{ fontFamily: picked ? fonts.uiBold : fonts.uiSemi, fontSize: 10.5, color: picked ? GP.navy : GP.mut, marginTop: 6 }}>{d.label}</Text>
+            <Text numberOfLines={1} style={{ fontFamily: picked ? fonts.uiBold : fonts.uiSemi, fontSize: 10.5, color: picked ? colors.ink : colors.faint, marginTop: 6 }}>{d.label}</Text>
           </Pressable>
         );
       })}
@@ -183,16 +182,17 @@ function SlotBars({ days, selected, onSelect }: { days: { v: number; label: stri
 function MoneyTile({ label, value, tone, note, warn, onPress }: {
   label: string; value: string; tone: 'good' | 'warn'; note?: string; warn?: string; onPress: () => void;
 }) {
+  const { colors } = useTheme();
   return (
     <Pressable onPress={onPress} style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={label + ', ' + value}>
       <Card style={{ padding: 14, gap: 8, minHeight: 92 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: tone === 'good' ? GP.green : GP.orange }} />
-          <Text numberOfLines={1} style={{ flex: 1, fontFamily: fonts.uiSemi, fontSize: 12.5, color: GP.mut }}>{label}</Text>
+          <Text numberOfLines={1} style={{ flex: 1, fontFamily: fonts.uiSemi, fontSize: 12.5, color: colors.faint }}>{label}</Text>
         </View>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: fonts.uiExtra, fontSize: 16, color: GP.ink, letterSpacing: -0.2 }}>{value}</Text>
-        {warn ? <Text numberOfLines={1} style={{ fontFamily: fonts.uiSemi, fontSize: 12, color: C.red }}>{warn}</Text>
-          : note ? <Text numberOfLines={1} style={{ fontFamily: fonts.ui, fontSize: 12, color: GP.mut }}>{note}</Text> : null}
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: fonts.uiExtra, fontSize: 16, color: colors.ink, letterSpacing: -0.2 }}>{value}</Text>
+        {warn ? <Text numberOfLines={1} style={{ fontFamily: fonts.uiSemi, fontSize: 12, color: colors.danger }}>{warn}</Text>
+          : note ? <Text numberOfLines={1} style={{ fontFamily: fonts.ui, fontSize: 12, color: colors.faint }}>{note}</Text> : null}
       </Card>
     </Pressable>
   );
@@ -297,12 +297,12 @@ export default function DashboardScreen() {
 
     // ordered by what costs the shop most to leave alone
     const todo: Need[] = [];
-    if (lateSales.length) todo.push({ t: plural(lateSales.length, 'credit sale') + ' past due', sub: money(overdue) + ' unpaid after 30 days', route: 'Sales', icon: 'clock', fg: C.red, bg: C.redSoft });
-    if (approvals && can('profiles.manage')) todo.push({ t: plural(approvals, 'approval') + ' waiting', sub: 'Staff waiting on your go-ahead', route: 'Approvals', icon: 'shield', fg: GP.blue, bg: C.blueSoft });
-    if (low.length) todo.push({ t: plural(low.length, 'item') + ' to restock', sub: 'At or under the reorder level', route: 'ItemsTab', icon: 'box', fg: GP.orange, bg: C.orangeSoft });
-    if (due.length) todo.push({ t: plural(due.length, 'recurring sale') + ' due', sub: 'Ready to bill', route: 'Recurring', icon: 'calendar', fg: GP.blue, bg: C.blueSoft });
-    if (openCounts) todo.push({ t: 'A stock count is still open', sub: 'Finish it so stock is right', route: 'StockTakes', icon: 'check', fg: GP.orange, bg: C.orangeSoft });
-    if (openQuotes.length) todo.push({ t: plural(openQuotes.length, 'quotation') + ' open', sub: 'Follow up or turn into a sale', route: 'Estimates', icon: 'doc', fg: GP.blue, bg: C.blueSoft });
+    if (lateSales.length) todo.push({ t: plural(lateSales.length, 'credit sale') + ' past due', sub: money(overdue) + ' unpaid after 30 days', route: 'Sales', icon: 'clock', fg: colors.danger, bg: colors.dangerSoft });
+    if (approvals && can('profiles.manage')) todo.push({ t: plural(approvals, 'approval') + ' waiting', sub: 'Staff waiting on your go-ahead', route: 'Approvals', icon: 'shield', fg: GP.blue, bg: colors.accentSoft });
+    if (low.length) todo.push({ t: plural(low.length, 'item') + ' to restock', sub: 'At or under the reorder level', route: 'ItemsTab', icon: 'box', fg: GP.orange, bg: colors.warnSoft });
+    if (due.length) todo.push({ t: plural(due.length, 'recurring sale') + ' due', sub: 'Ready to bill', route: 'Recurring', icon: 'calendar', fg: GP.blue, bg: colors.accentSoft });
+    if (openCounts) todo.push({ t: 'A stock count is still open', sub: 'Finish it so stock is right', route: 'StockTakes', icon: 'check', fg: GP.orange, bg: colors.warnSoft });
+    if (openQuotes.length) todo.push({ t: plural(openQuotes.length, 'quotation') + ' open', sub: 'Follow up or turn into a sale', route: 'Estimates', icon: 'doc', fg: GP.blue, bg: colors.accentSoft });
 
     const alerts = low.length + lateSales.length
       + (db.claims || []).filter((c) => c.status === 'open').length + due.length;
@@ -316,7 +316,7 @@ export default function DashboardScreen() {
     };
   }, [db, period]);
 
-  if (!db || !d) return <View style={{ flex: 1, backgroundColor: GP.home }} />;
+  if (!db || !d) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
 
   const online = db.session.online !== false;
   const queued = db.queue.length;
@@ -340,7 +340,7 @@ export default function DashboardScreen() {
 
   /* the four actions, per edition; the first is the one done all day */
   type Act = { l: string; i: IconName; r: string; p?: Record<string, unknown>; ok: boolean; fg: string; bg: string };
-  const tone = { orange: [GP.orange, C.orangeSoft], green: [GP.green, C.greenSoft], blue: [GP.blue, C.blueSoft] } as const;
+  const tone = { orange: [GP.orange, colors.warnSoft], green: [GP.green, colors.goodSoft], blue: [GP.blue, colors.accentSoft] } as const;
   const act = (l: string, i: IconName, r: string, p: Record<string, unknown> | undefined, ok: boolean, t: keyof typeof tone): Act => ({ l, i, r, p, ok, fg: tone[t][0], bg: tone[t][1] });
   const actions: Act[] = (ed === 'hotel' ? [
     act('Reception', 'chair', 'FrontDesk', undefined, can('hotel.view'), 'orange'),
@@ -369,7 +369,7 @@ export default function DashboardScreen() {
     const open = (db.tickets || []).filter((t) => t.status === 'open');
     if (open.length) {
       const v = open.reduce((n, t) => n + t.lines.reduce((a, l) => a + l.qty * l.price, 0), 0);
-      needs.unshift({ t: plural(open.length, 'open ticket'), sub: money(v) + ' not yet paid', route: 'Order', icon: 'receipt', fg: GP.orange, bg: C.orangeSoft });
+      needs.unshift({ t: plural(open.length, 'open ticket'), sub: money(v) + ' not yet paid', route: 'Order', icon: 'receipt', fg: GP.orange, bg: colors.warnSoft });
     }
   }
   if (ed === 'pharmacy') {
@@ -377,13 +377,13 @@ export default function DashboardScreen() {
     const lots = db.products.flatMap((p) => (p.batches || []).filter((b) => b.qty > 0 && b.expiry && new Date(b.expiry).getTime() <= soon));
     if (lots.length) {
       const gone = lots.filter((b) => new Date(b.expiry!).getTime() < Date.now()).length;
-      needs.unshift({ t: (gone ? gone + ' expired · ' : '') + (lots.length - gone) + ' expiring soon', sub: 'Batches within 90 days', route: 'Batches', icon: 'alert', fg: gone ? C.red : GP.orange, bg: gone ? C.redSoft : C.orangeSoft });
+      needs.unshift({ t: (gone ? gone + ' expired · ' : '') + (lots.length - gone) + ' expiring soon', sub: 'Batches within 90 days', route: 'Batches', icon: 'alert', fg: gone ? colors.danger : GP.orange, bg: gone ? colors.dangerSoft : colors.warnSoft });
     }
   }
 
   const profitRows = [
     { l: 'Sales (net of tax)', v: d.revenue, c: GP.blue },
-    { l: 'Cost of goods', v: d.cogs, c: C.grey, minus: true },
+    { l: 'Cost of goods', v: d.cogs, c: colors.lineHard, minus: true },
     { l: 'Gross profit', v: d.gross, c: GP.green },
     ...(seeExpenses ? [{ l: 'Expenses', v: d.spent, c: GP.orange, minus: true }, { l: 'Net profit', v: d.net, c: GP.green, bold: true }] : []),
   ] as { l: string; v: number; c: string; minus?: boolean; bold?: boolean }[];
@@ -391,15 +391,15 @@ export default function DashboardScreen() {
   const topMax = Math.max(1, ...d.top.map((t) => t.value));
 
   return (
-    <View style={{ flex: 1, backgroundColor: GP.home }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {/* the app bar: shop, bell, who is signed in */}
-      <View style={{ paddingTop: insets.top + 8, paddingBottom: 10, paddingHorizontal: 16, backgroundColor: GP.home, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Text numberOfLines={1} style={{ flex: 1, fontFamily: fonts.uiExtra, fontSize: 18, color: GP.navy, letterSpacing: -0.3 }}>{db.firm.name}</Text>
+      <View style={{ paddingTop: insets.top + 8, paddingBottom: 10, paddingHorizontal: 16, backgroundColor: colors.bg, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Text numberOfLines={1} style={{ flex: 1, fontFamily: fonts.uiExtra, fontSize: 18, color: colors.ink, letterSpacing: -0.3 }}>{db.firm.name}</Text>
         <Pressable onPress={() => go('Notifications')} accessibilityRole="button" accessibilityLabel={d.alerts ? `Notifications, ${d.alerts} new` : 'Notifications'}
           style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="bell" size={24} color={GP.navy} />
+          <Icon name="bell" size={24} color={colors.ink} />
           {d.alerts ? (
-            <View style={{ position: 'absolute', top: 6, right: 5, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 99, backgroundColor: GP.orange, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: GP.home }}>
+            <View style={{ position: 'absolute', top: 6, right: 5, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 99, backgroundColor: GP.orange, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bg }}>
               <Text style={{ color: '#fff', fontFamily: fonts.uiBold, fontSize: 10 }}>{d.alerts > 9 ? '9+' : d.alerts}</Text>
             </View>
           ) : null}
@@ -424,7 +424,7 @@ export default function DashboardScreen() {
             <Icon name="chev" size={17} color={colors.danger} />
           </Pressable>
         ) : plan === 'trial' && daysLeft !== null && daysLeft <= 3 ? (
-          <Pressable onPress={() => go('Licence')} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, margin: 16, marginBottom: 2, padding: 14, borderRadius: 8, backgroundColor: C.blueSoft }}>
+          <Pressable onPress={() => go('Licence')} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, margin: 16, marginBottom: 2, padding: 14, borderRadius: 8, backgroundColor: colors.accentSoft }}>
             <Icon name="gift" size={18} color={GP.blue} />
             <Text style={{ flex: 1, fontFamily: fonts.uiSemi, fontSize: 12.5, color: GP.blue }}>
               {daysLeft <= 0 ? 'Your trial ends today' : plural(daysLeft, 'day') + ' left of your free trial'}.{PLAY_BUILD ? '' : ' Choose a plan to keep adding sales.'}
@@ -438,7 +438,7 @@ export default function DashboardScreen() {
           <Banner tone="g" icon="cloud" text={plural(queued, 'change') + ' waiting to go up'} />
         ) : null}
 
-        <Text style={{ paddingHorizontal: 18, paddingTop: 6, fontFamily: fonts.uiBold, fontSize: 20, color: GP.ink, letterSpacing: -0.3 }}>
+        <Text style={{ paddingHorizontal: 18, paddingTop: 6, fontFamily: fonts.uiBold, fontSize: 20, color: colors.ink, letterSpacing: -0.3 }}>
           {greeting()}{user?.name ? ', ' + user.name.split(/\s+/)[0] : ''}
         </Text>
 
@@ -447,7 +447,7 @@ export default function DashboardScreen() {
           <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
             <Card style={{ padding: 16, gap: 10, borderLeftWidth: 3, borderLeftColor: GP.orange }}>
               <Text style={{ fontFamily: fonts.uiBold, fontSize: 11.5, letterSpacing: 0.6, color: GP.orange }}>SUGGESTION</Text>
-              <Text style={{ fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: GP.ink }}>
+              <Text style={{ fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.ink }}>
                 Your shift has been open {hm}. Count the drawer{drawer != null ? ' (' + money(drawer) + ')' : ''} and close it before you hand over.
               </Text>
               <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -456,8 +456,8 @@ export default function DashboardScreen() {
                   <Text style={{ fontFamily: fonts.uiBold, fontSize: 13.5, color: '#fff' }}>Close shift</Text>
                 </Pressable>
                 <Pressable onPress={() => { notNow.add(openShift.id); bump((n) => n + 1); }} accessibilityRole="button"
-                  style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 18, borderRadius: 6, borderWidth: 1, borderColor: GP.line, backgroundColor: pressed ? '#f3f5f8' : '#fff', justifyContent: 'center' })}>
-                  <Text style={{ fontFamily: fonts.uiBold, fontSize: 13.5, color: GP.ink }}>Not now</Text>
+                  style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 18, borderRadius: 6, borderWidth: 1, borderColor: colors.line, backgroundColor: pressed ? colors.sunk : colors.surface, justifyContent: 'center' })}>
+                  <Text style={{ fontFamily: fonts.uiBold, fontSize: 13.5, color: colors.ink }}>Not now</Text>
                 </Pressable>
               </View>
             </Card>
@@ -469,28 +469,28 @@ export default function DashboardScreen() {
           <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
             <Card style={{ padding: 16 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <Text numberOfLines={1} style={{ flex: 1, fontFamily: fonts.uiSemi, fontSize: 13, color: GP.mut }}>{picked ? 'Sales · ' + picked.name : PERIOD_WORDS[period].title}</Text>
+                <Text numberOfLines={1} style={{ flex: 1, fontFamily: fonts.uiSemi, fontSize: 13, color: colors.faint }}>{picked ? 'Sales · ' + picked.name : PERIOD_WORDS[period].title}</Text>
                 <PeriodSwitch value={period} onChange={(p) => { setPeriod(p); setDayPick(null); }} />
               </View>
-              <Text testID="takings" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: fonts.uiExtra, fontSize: 30, color: GP.navy, letterSpacing: -0.8, marginTop: 8 }}>
+              <Text testID="takings" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: fonts.uiExtra, fontSize: 30, color: colors.ink, letterSpacing: -0.8, marginTop: 8 }}>
                 {money(shownTotal)}
               </Text>
-              <Text style={{ fontFamily: fonts.ui, fontSize: 13, color: GP.mut, marginTop: 4 }}>
+              <Text style={{ fontFamily: fonts.ui, fontSize: 13, color: colors.faint, marginTop: 4 }}>
                 {shownCount
                   ? <>{plural(shownCount, 'sale')}{seeProfit && !picked
-                    ? <> · profit <Text style={{ fontFamily: fonts.uiBold, color: d.gross >= 0 ? GP.green : C.red }}>{money(d.gross)}</Text></>
+                    ? <> · profit <Text style={{ fontFamily: fonts.uiBold, color: d.gross >= 0 ? GP.green : colors.danger }}>{money(d.gross)}</Text></>
                     : see('dashboard.view_avg_price') ? ' · ' + money(average) + ' average' : ''}</>
                   : picked ? 'No sales then' : 'No sales yet'}
               </Text>
               {d.prevTotal && !picked ? (
-                <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 9, paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999, backgroundColor: d.delta >= 0 ? C.greenSoft : C.redSoft }}>
-                  <Text style={{ fontFamily: fonts.uiBold, fontSize: 12, color: d.delta >= 0 ? '#1f7a4d' : C.red }}>{d.delta >= 0 ? '▲' : '▼'} {Math.abs(d.delta)}% {PERIOD_WORDS[period].vs}</Text>
+                <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 9, paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999, backgroundColor: d.delta >= 0 ? colors.goodSoft : colors.dangerSoft }}>
+                  <Text style={{ fontFamily: fonts.uiBold, fontSize: 12, color: d.delta >= 0 ? colors.good : colors.danger }}>{d.delta >= 0 ? '▲' : '▼'} {Math.abs(d.delta)}% {PERIOD_WORDS[period].vs}</Text>
                 </View>
               ) : null}
-              <View style={{ height: 1, backgroundColor: C.line, marginTop: 14, marginBottom: 12 }} />
+              <View style={{ height: 1, backgroundColor: colors.line, marginTop: 14, marginBottom: 12 }} />
               <SlotBars days={d.days} selected={dayPick} onSelect={(i) => setDayPick(i === dayPick ? null : i)} />
               {picked ? (
-                <Pressable onPress={() => setDayPick(null)} style={{ alignSelf: 'center', marginTop: 8, minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: C.blueSoft }}>
+                <Pressable onPress={() => setDayPick(null)} style={{ alignSelf: 'center', marginTop: 8, minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: colors.accentSoft }}>
                   <Text style={{ fontFamily: fonts.uiSemi, fontSize: 12.5, color: GP.blue }}>Back to {PERIODS.find((p) => p.v === period)!.l.toLowerCase()}</Text>
                 </Pressable>
               ) : null}
@@ -507,12 +507,12 @@ export default function DashboardScreen() {
                 <Pressable key={a.l} onPress={() => go(a.r, a.p)} accessibilityRole="button" accessibilityLabel={a.l}
                   style={({ pressed }) => ({
                     flex: 1, alignItems: 'center', gap: 7, paddingVertical: 12, borderRadius: 8, minHeight: 76,
-                    backgroundColor: solid ? GP.orange : '#fff', borderWidth: solid ? 0 : 1, borderColor: C.line, opacity: pressed ? 0.85 : 1,
+                    backgroundColor: solid ? GP.orange : colors.surface, borderWidth: solid ? 0 : 1, borderColor: colors.line, opacity: pressed ? 0.85 : 1,
                   })}>
                   <View style={{ width: 34, height: 34, borderRadius: 8, backgroundColor: solid ? 'rgba(255,255,255,0.2)' : a.bg, alignItems: 'center', justifyContent: 'center' }}>
                     <Icon name={a.i} size={18} color={solid ? '#fff' : a.fg} />
                   </View>
-                  <Text numberOfLines={1} style={{ fontFamily: fonts.uiBold, fontSize: 12, color: solid ? '#fff' : GP.ink }}>{a.l}</Text>
+                  <Text numberOfLines={1} style={{ fontFamily: fonts.uiBold, fontSize: 12, color: solid ? '#fff' : colors.ink }}>{a.l}</Text>
                 </Pressable>
               );
             })}
@@ -527,22 +527,22 @@ export default function DashboardScreen() {
               <Card style={{ marginBottom: dueList.length ? 10 : 0 }}>
                 {needs.slice(0, TODO_SHOWN).map((x, i, a) => (
                   <Pressable key={x.t} onPress={() => go(x.route, x.params)} accessibilityRole="button"
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, minHeight: 56, borderBottomWidth: i === a.length - 1 ? 0 : 1, borderBottomColor: C.line }}>
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, minHeight: 56, borderBottomWidth: i === a.length - 1 ? 0 : 1, borderBottomColor: colors.line }}>
                     <View style={{ width: 34, height: 34, borderRadius: 8, backgroundColor: x.bg, alignItems: 'center', justifyContent: 'center' }}>
                       <Icon name={x.icon} size={17} color={x.fg} />
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text numberOfLines={1} style={{ fontFamily: fonts.uiBold, fontSize: 13.5, color: GP.ink }}>{x.t}</Text>
-                      <Text numberOfLines={1} style={{ fontFamily: fonts.ui, fontSize: 12, color: GP.mut, marginTop: 1 }}>{x.sub}</Text>
+                      <Text numberOfLines={1} style={{ fontFamily: fonts.uiBold, fontSize: 13.5, color: colors.ink }}>{x.t}</Text>
+                      <Text numberOfLines={1} style={{ fontFamily: fonts.ui, fontSize: 12, color: colors.faint, marginTop: 1 }}>{x.sub}</Text>
                     </View>
-                    <Icon name="chev" size={14} color={GP.mut} />
+                    <Icon name="chev" size={14} color={colors.faint} />
                   </Pressable>
                 ))}
               </Card>
             ) : null}
             {dueList.length ? (
               <Card>
-                <Text style={{ paddingHorizontal: 15, paddingTop: 12, fontFamily: fonts.uiBold, fontSize: 11.5, letterSpacing: 0.6, color: GP.mut, textTransform: 'uppercase' }}>
+                <Text style={{ paddingHorizontal: 15, paddingTop: 12, fontFamily: fonts.uiBold, fontSize: 11.5, letterSpacing: 0.6, color: colors.faint, textTransform: 'uppercase' }}>
                   Payment reminders
                 </Text>
                 {dueList.slice(0, REMIND_SHOWN).map((r, i, a) => (
@@ -578,18 +578,18 @@ export default function DashboardScreen() {
               {profitRows.map((x) => (
                 <View key={x.l}>
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: 5 }}>
-                    <Text style={{ flex: 1, fontFamily: x.bold ? fonts.uiBold : fonts.ui, fontSize: 13, color: x.bold ? GP.ink : GP.mut }}>{x.l}</Text>
-                    <Text numberOfLines={1} style={{ fontFamily: x.bold ? fonts.uiExtra : fonts.uiSemi, fontSize: x.bold ? 14.5 : 13, color: x.bold ? (x.v >= 0 ? GP.green : C.red) : GP.ink }}>
+                    <Text style={{ flex: 1, fontFamily: x.bold ? fonts.uiBold : fonts.ui, fontSize: 13, color: x.bold ? colors.ink : colors.faint }}>{x.l}</Text>
+                    <Text numberOfLines={1} style={{ fontFamily: x.bold ? fonts.uiExtra : fonts.uiSemi, fontSize: x.bold ? 14.5 : 13, color: x.bold ? (x.v >= 0 ? GP.green : colors.danger) : colors.ink }}>
                       {x.minus ? '(' + money(x.v) + ')' : money(x.v)}
                     </Text>
                   </View>
-                  <View style={{ height: x.bold ? 8 : 6, borderRadius: 4, backgroundColor: '#eef1f5', overflow: 'hidden' }}>
-                    <View style={{ width: `${Math.min(100, (Math.abs(x.v) / profitMax) * 100)}%`, height: '100%', borderRadius: 4, backgroundColor: x.v < 0 && !x.minus ? C.red : x.c }} />
+                  <View style={{ height: x.bold ? 8 : 6, borderRadius: 4, backgroundColor: colors.sunk, overflow: 'hidden' }}>
+                    <View style={{ width: `${Math.min(100, (Math.abs(x.v) / profitMax) * 100)}%`, height: '100%', borderRadius: 4, backgroundColor: x.v < 0 && !x.minus ? colors.danger : x.c }} />
                   </View>
                 </View>
               ))}
               {d.revenue ? (
-                <Text style={{ fontFamily: fonts.ui, fontSize: 12, color: GP.mut }}>{Math.round((d.gross / d.revenue) * 100)}% gross margin</Text>
+                <Text style={{ fontFamily: fonts.ui, fontSize: 12, color: colors.faint }}>{Math.round((d.gross / d.revenue) * 100)}% gross margin</Text>
               ) : null}
             </Card>
           </View>
@@ -600,29 +600,29 @@ export default function DashboardScreen() {
           <View style={{ paddingHorizontal: 16, paddingTop: 20 }}>
             <SectionHead title="Best sellers" right={(
               <View style={{ flexDirection: 'row', gap: 6, marginLeft: 'auto' }}>
-                {d.lowCount ? <Pressable onPress={() => go('ItemsTab')} style={{ paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999, backgroundColor: C.orangeSoft }}><Text style={{ fontFamily: fonts.uiBold, fontSize: 11.5, color: '#b8500c' }}>{d.lowCount} low</Text></Pressable> : null}
-                {d.outOf ? <Pressable onPress={() => go('ItemsTab')} style={{ paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999, backgroundColor: C.redSoft }}><Text style={{ fontFamily: fonts.uiBold, fontSize: 11.5, color: C.red }}>{d.outOf} out</Text></Pressable> : null}
+                {d.lowCount ? <Pressable onPress={() => go('ItemsTab')} style={{ paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999, backgroundColor: colors.warnSoft }}><Text style={{ fontFamily: fonts.uiBold, fontSize: 11.5, color: colors.warn }}>{d.lowCount} low</Text></Pressable> : null}
+                {d.outOf ? <Pressable onPress={() => go('ItemsTab')} style={{ paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999, backgroundColor: colors.dangerSoft }}><Text style={{ fontFamily: fonts.uiBold, fontSize: 11.5, color: colors.danger }}>{d.outOf} out</Text></Pressable> : null}
               </View>
             )} />
             <Card style={{ paddingHorizontal: 14, paddingVertical: 12, gap: 12 }}>
               {see('dashboard.view_sales_types') ? (d.top.length ? d.top.map((t, i) => (
                 <Pressable key={i + ':' + t.name} onPress={() => go('ReportDetail', { id: 'item-sales' })} style={{ gap: 6 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-                    <Text numberOfLines={1} style={{ flex: 1, fontFamily: fonts.uiSemi, fontSize: 13.5, color: GP.ink }}>{t.name}</Text>
-                    <Text style={{ fontFamily: fonts.ui, fontSize: 12, color: GP.mut }}>{t.qty} sold</Text>
-                    <Text style={{ fontFamily: fonts.uiBold, fontSize: 13, color: GP.ink, minWidth: 70, textAlign: 'right' }}>{money(t.value)}</Text>
+                    <Text numberOfLines={1} style={{ flex: 1, fontFamily: fonts.uiSemi, fontSize: 13.5, color: colors.ink }}>{t.name}</Text>
+                    <Text style={{ fontFamily: fonts.ui, fontSize: 12, color: colors.faint }}>{t.qty} sold</Text>
+                    <Text style={{ fontFamily: fonts.uiBold, fontSize: 13, color: colors.ink, minWidth: 70, textAlign: 'right' }}>{money(t.value)}</Text>
                   </View>
-                  <View style={{ height: 5, borderRadius: 3, backgroundColor: '#eef1f5', overflow: 'hidden' }}>
+                  <View style={{ height: 5, borderRadius: 3, backgroundColor: colors.sunk, overflow: 'hidden' }}>
                     <View style={{ width: `${Math.max(4, (t.value / topMax) * 100)}%`, height: '100%', backgroundColor: GP.navy, borderRadius: 3 }} />
                   </View>
                 </Pressable>
               )) : (
-                <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: GP.mut }}>Nothing sold in this period yet.</Text>
+                <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: colors.faint }}>Nothing sold in this period yet.</Text>
               )) : null}
               {see('dashboard.view_inventory_value') ? (
-                <Pressable onPress={() => go('ItemsTab')} style={{ borderTopWidth: see('dashboard.view_sales_types') ? 1 : 0, borderTopColor: C.line, paddingTop: see('dashboard.view_sales_types') ? 10 : 0 }}>
-                  <Text style={{ fontFamily: fonts.ui, fontSize: 12, color: GP.mut }}>
-                    Stock at cost <Text style={{ fontFamily: fonts.uiBold, color: GP.ink }}>{money(d.stockValue)}</Text> · {plural(d.stockedCount, 'item')}{!d.lowCount && !d.outOf && d.stockedCount ? ' · all stocked' : ''}
+                <Pressable onPress={() => go('ItemsTab')} style={{ borderTopWidth: see('dashboard.view_sales_types') ? 1 : 0, borderTopColor: colors.line, paddingTop: see('dashboard.view_sales_types') ? 10 : 0 }}>
+                  <Text style={{ fontFamily: fonts.ui, fontSize: 12, color: colors.faint }}>
+                    Stock at cost <Text style={{ fontFamily: fonts.uiBold, color: colors.ink }}>{money(d.stockValue)}</Text> · {plural(d.stockedCount, 'item')}{!d.lowCount && !d.outOf && d.stockedCount ? ' · all stocked' : ''}
                   </Text>
                 </Pressable>
               ) : null}
@@ -640,29 +640,29 @@ export default function DashboardScreen() {
                 const credit = s.due > 0;
                 return (
                   <Pressable key={s.id} onPress={() => go('SaleDetail', { saleId: s.id })} accessibilityRole="button"
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, minHeight: 60, borderBottomWidth: i === a.length - 1 ? 0 : 1, borderBottomColor: C.line }}>
-                    <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: C.blueSoft, alignItems: 'center', justifyContent: 'center' }}>
-                      <Text style={{ fontFamily: fonts.uiBold, fontSize: 12.5, color: GP.navy }}>{initialsOf(who)}</Text>
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, minHeight: 60, borderBottomWidth: i === a.length - 1 ? 0 : 1, borderBottomColor: colors.line }}>
+                    <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ fontFamily: fonts.uiBold, fontSize: 12.5, color: colors.ink }}>{initialsOf(who)}</Text>
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text numberOfLines={1} style={{ fontFamily: fonts.uiSemi, fontSize: 14, color: GP.ink }}>{who}</Text>
-                      <Text numberOfLines={1} style={{ fontFamily: fonts.ui, fontSize: 12, color: GP.mut, marginTop: 2 }}>
+                      <Text numberOfLines={1} style={{ fontFamily: fonts.uiSemi, fontSize: 14, color: colors.ink }}>{who}</Text>
+                      <Text numberOfLines={1} style={{ fontFamily: fonts.ui, fontSize: 12, color: colors.faint, marginTop: 2 }}>
                         {s.no} · {new Date(s.ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
                       </Text>
                     </View>
                     <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                      <Text style={{ fontFamily: fonts.uiBold, fontSize: 14, color: GP.ink }}>{money(s.total)}</Text>
-                      <View style={{ paddingVertical: 2, paddingHorizontal: 7, borderRadius: 4, backgroundColor: credit ? C.orangeSoft : C.greenSoft }}>
-                        <Text style={{ fontFamily: fonts.uiBold, fontSize: 10.5, color: credit ? '#b8500c' : '#1f7a4d' }}>{credit ? 'On credit' : 'Paid'}</Text>
+                      <Text style={{ fontFamily: fonts.uiBold, fontSize: 14, color: colors.ink }}>{money(s.total)}</Text>
+                      <View style={{ paddingVertical: 2, paddingHorizontal: 7, borderRadius: 4, backgroundColor: credit ? colors.warnSoft : colors.goodSoft }}>
+                        <Text style={{ fontFamily: fonts.uiBold, fontSize: 10.5, color: credit ? colors.warn : colors.good }}>{credit ? 'On credit' : 'Paid'}</Text>
                       </View>
                     </View>
                   </Pressable>
                 );
               }) : (
                 <View style={{ alignItems: 'center', padding: 22, gap: 4 }}>
-                  <Icon name="doc" size={22} color={GP.mut} />
-                  <Text style={{ fontFamily: fonts.uiBold, fontSize: 14, color: GP.ink }}>No sales yet</Text>
-                  <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: GP.mut }}>Tap Quick add to ring one up.</Text>
+                  <Icon name="doc" size={22} color={colors.faint} />
+                  <Text style={{ fontFamily: fonts.uiBold, fontSize: 14, color: colors.ink }}>No sales yet</Text>
+                  <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: colors.faint }}>Tap Quick add to ring one up.</Text>
                 </View>
               )}
             </Card>
