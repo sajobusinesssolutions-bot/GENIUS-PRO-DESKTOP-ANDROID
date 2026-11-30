@@ -178,6 +178,30 @@ async function drainOnce() {
 const iso = (d) => new Date(d).toISOString();
 
 /** One event, as the operations a phone would have written. */
+/* Write a batch of billing ops to a business, as the billing device (used by the plan-move). */
+async function writeBillingOps(biz, ops) {
+  if (!ops.length) return 0;
+  const schema = Number((await q('select coalesce(max(schema_v), 6) as s from ops where business_id = $1', [biz.id])).rows[0].s) || 6;
+  const ts = new Date().toISOString();
+  const c = await pool.connect();
+  try {
+    await c.query('begin');
+    await c.query('select pg_advisory_xact_lock(hashtext($1))', ['ops:' + biz.id]);
+    await c.query(`insert into devices (id, account_id, name, kind, platform, refresh_hash, last_seen)
+       select $1, b.account_id, 'SALJOE billing', 'server', 'billing', '', now() from businesses b where b.id = $2
+       on conflict (id) do nothing`, [DEVICE_UUID, biz.id]);
+    for (const o of ops) {
+      await c.query(`insert into ops (business_id, op_id, branch_local, device_id, user_local, kind, client_ts, lamport, schema_v, payload)
+         values ($1,$2,null,$3,null,$4,$5,0,$6,$7) on conflict (business_id, op_id) do nothing`,
+        [biz.id, uuidFrom(o.opId), DEVICE_UUID, o.kind, ts, schema, JSON.stringify(o.payload)]);
+    }
+    await c.query('commit');
+  } catch (e) { try { await c.query('rollback'); } catch { /* gone */ } throw e; } finally { c.release(); }
+  const head = await q('select coalesce(max(seq),0)::bigint as seq from ops where business_id = $1', [biz.id]);
+  try { const m = await import('./sync.js'); if (m.wakeWaiters) m.wakeWaiters(biz.id, Number(head.rows[0].seq), DEVICE); } catch { /* devices pull on their own */ }
+  return ops.length;
+}
+
 async function send(ev, biz, book) {
   const label = PRODUCTS[ev.product] || 'Genius Pro';
   const warehouses = (book.warehouses || []).filter((w) => w.active !== false);
@@ -363,6 +387,58 @@ export default async function billingRoutes(app) {
   });
 
   /* every account already signed up, as clients — for the first time a business is chosen */
+  /* Move existing subscription invoices onto their per-plan service item. GET is a dry run: it reads
+     the business's books (the snapshot) and reports what it WOULD change, touching nothing. POST with
+     { apply: true } does it, by re-stating each sale with only its line's item swapped — the amount,
+     the payments and the invoice number are read from the books and kept. A sale that was edited by
+     hand, voided, or not found is reported and left alone. */
+  app.all('/v1/admin/billing/move-plan', async (req, reply) => {
+    if (!(await developer(req, reply))) return reply;
+    await migrate();
+    const biz = await target();
+    if (!biz) return reply.code(409).send({ error: 'noBusiness', message: 'Choose a billing business first.' });
+    const snap = (await q('select data from business_snapshots where business_id = $1', [biz.id])).rows[0]?.data;
+    const book = typeof snap === 'string' ? JSON.parse(snap) : snap;
+    if (!book || !Array.isArray(book.sales)) return reply.code(409).send({ error: 'noSnapshot', message: 'This business has no copy on the server yet — open it on a device so it syncs, then try again.' });
+    const prodName = new Map((book.products || []).map((p) => [p.id, p.name]));
+    const activeByNo = new Map();   // the live (non-void) sale for each number
+    for (const s of book.sales) if (s && s.no && s.status !== 'void') activeByNo.set(s.no, s);
+    const slug = (x) => String(x || 'subscription').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'subscription';
+    const evs = (await q(`select id, product, plan, kind, sale_no, name, email, expires_at from billing_events where sale_no is not null and sale_no <> '' order by id`)).rows;
+    const apply = req.method === 'POST' && (req.body?.apply === true);
+    const plan = [], moves = [];
+    for (const ev of evs) {
+      const label = PRODUCTS[ev.product] || ev.product;
+      const planTxt = ev.plan || (ev.kind === 'signup' ? 'Free trial' : 'subscription');
+      const targetId = `prd_saljoe_${ev.product}_${slug(planTxt)}`;
+      const targetName = `${label} — ${planTxt}`;
+      const sale = activeByNo.get(ev.sale_no);
+      const row = { invoice: ev.sale_no, customer: ev.name || ev.email || '—', plan: planTxt, target: targetName };
+      if (!sale) { plan.push({ ...row, status: 'skip', why: 'no live invoice (deleted or not yet synced)' }); continue; }
+      const line = (sale.lines || [])[0] || {};
+      const fromName = prodName.get(line.productId) || line.name || '—';
+      if (line.productId === targetId) { plan.push({ ...row, from: fromName, amount: Number(sale.total) || 0, status: 'already' }); continue; }
+      plan.push({ ...row, from: fromName, amount: Number(sale.total) || 0, paid: Number(sale.paid) || 0, status: 'move' });
+      moves.push({ sale, targetId, targetName, label, planTxt, expires_at: ev.expires_at });
+    }
+    if (!apply) return { dryRun: true, business: biz.name, total: plan.length, toMove: moves.length, invoices: plan };
+
+    // apply: re-state each sale with the line's item swapped and the per-plan product written; amount,
+    // payments and number are kept from the books. A fresh opId (not the original) so it updates in place.
+    const ops = [];
+    for (const m of moves) {
+      ops.push({ opId: `prod-${m.targetId}`, kind: 'record.upsert', payload: { coll: 'products', recId: m.targetId, doc: {
+        id: m.targetId, sku: `SUB-${(m.label[0] || 'S').toUpperCase()}`, name: m.targetName, unit: 'pcs', category: 'Subscriptions',
+        cost: 0, price: 0, taxRate: 0, stock: {}, reorder: 0, warrantyMonths: 0, active: true, kind: 'service', trackInventory: false, priceChangeAllowed: true } } });
+      const s = m.sale;
+      const expDay = m.expires_at ? iso(m.expires_at).slice(0, 10) : null;
+      const lines = (s.lines || []).map((l, i) => i === 0 ? { ...l, productId: m.targetId, name: `${m.targetName}${expDay ? ` (until ${expDay})` : ''}` } : l);
+      ops.push({ opId: `repoint-${s.id}-${m.targetId}`, kind: 'sale.commit', payload: { ...s, lines } });
+    }
+    const n = await writeBillingOps(biz, ops);
+    return { applied: true, moved: moves.length, opsWritten: n };
+  });
+
   app.post('/v1/admin/billing/backfill', async (req, reply) => {
     if (!(await developer(req, reply))) return reply;
     await migrate();

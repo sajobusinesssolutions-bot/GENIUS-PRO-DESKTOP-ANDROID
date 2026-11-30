@@ -190,3 +190,38 @@ test('the invoice line shows the licence expiry, so the service reads "… (unti
   assert.match(sale.lines[0].name, /until \d{4}-\d{2}-\d{2}/, 'the line name carries the expiry');
   assert.equal(sale.lines[0].expiresAt && sale.lines[0].expiresAt.slice(0, 10), until.toISOString().slice(0, 10));
 });
+
+test('move-plan: dry run reports, apply re-points the invoice to its per-plan item keeping the amount', async () => {
+  // a book with one invoice under the old shared item, 500k with 200k paid
+  const sale = { id: 'sal_bill_500', no: 'SUB-00500', status: 'complete', partyId: 'cus_x', total: 500000, paid: 200000, due: 300000,
+    lines: [{ productId: 'prd_saljoe_genius', name: 'Genius Pro subscription', qty: 1, price: 500000 }] };
+  await q(`update business_snapshots set data = $2 where business_id = 'biz-saljoe'`, ['biz-saljoe', JSON.stringify({
+    session: { warehouse: 'wh_kla' }, warehouses: [{ id: 'wh_kla', name: 'Kampala' }], users: [{ id: 'usr_amar', role: 'owner' }],
+    accounts: [{ id: 'acc_cash', type: 'cash' }], parties: [{ id: 'cus_x', name: 'X (Genius Pro)' }],
+    products: [{ id: 'prd_saljoe_genius', name: 'Genius Pro subscription' }], sales: [sale],
+  })]);
+  await q(`insert into billing_events (product, kind, account_id, name, plan, amount, ref, status, business_id, sale_id, sale_no)
+           values ('genius','licence','acc-500','X','pro yearly',500000,'genius_licence:500','sent','biz-saljoe','sal_bill_500','SUB-00500')`);
+
+  const dry = await call('GET', '/v1/admin/billing/move-plan');
+  assert.equal(dry.status, 200);
+  assert.equal(dry.body.dryRun, true);
+  const row = dry.body.invoices.find((r) => r.invoice === 'SUB-00500');
+  assert.ok(row && row.status === 'move', 'the invoice is reported as a move');
+  assert.match(row.target, /Genius Pro — pro yearly/);
+  assert.equal(row.amount, 500000);
+
+  const did = await call('POST', '/v1/admin/billing/move-plan', { apply: true });
+  assert.equal(did.body.applied, true);
+  assert.ok(did.body.moved >= 1);
+  // the re-stated sale keeps its amount but now points at the per-plan item
+  const ops = (await q(`select kind, payload from ops where business_id = 'biz-saljoe' order by seq desc`)).rows
+    .map((r) => ({ kind: r.kind, payload: typeof r.payload === 'string' ? JSON.parse(r.payload) : r.payload }));
+  const restated = ops.find((o) => o.kind === 'sale.commit' && o.payload.no === 'SUB-00500');
+  assert.ok(restated, 'a sale.commit re-states the invoice');
+  assert.equal(restated.payload.id, 'sal_bill_500');
+  assert.equal(restated.payload.total, 500000);
+  assert.equal(restated.payload.paid, 200000);
+  assert.equal(restated.payload.lines[0].productId, 'prd_saljoe_genius_pro_yearly');
+  assert.match(restated.payload.lines[0].name, /Genius Pro — pro yearly/);
+});
