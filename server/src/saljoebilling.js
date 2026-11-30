@@ -348,6 +348,9 @@ export default async function billingRoutes(app) {
   app.post('/v1/admin/billing/backfill', async (req, reply) => {
     if (!(await developer(req, reply))) return reply;
     await migrate();
+    // a plan/licence that was sent before unpriced ones made invoices only added a customer:
+    // put it back so this run gives it its invoice (sent, paid ones already have a sale and are left alone)
+    await q(`update billing_events set status = 'pending', error = null where kind in ('purchase','licence') and status = 'sent' and (sale_id is null or sale_id = '')`).catch(() => null);
     const has = async (sql, id) => { try { return !!(await q(sql, [id])).rows[0]; } catch { return false; } };
     const one = async (sql, id) => { try { return (await q(sql, [id])).rows[0] || null; } catch { return null; } };
     const termLabel = (t) => t === '1y' ? '1 year' : t === '3y' ? '3 years' : t === 'lifetime' ? 'lifetime' : (t || '');
