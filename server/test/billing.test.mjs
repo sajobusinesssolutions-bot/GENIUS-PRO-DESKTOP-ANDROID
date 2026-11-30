@@ -148,7 +148,8 @@ test('a licence carries its expiry, and the customer card shows the plan and whe
   assert.ok(e.expires_at && Math.abs(new Date(e.expires_at) - until) < 2000, 'the event keeps the expiry date');
   const ops = await opsOf();
   const card = ops.filter((o) => o.kind === 'record.upsert' && o.payload.coll === 'parties' && /Victoria SACCO/.test(o.payload.doc.name)).at(-1).payload.doc;
-  assert.match(card.note, /SACCO Manager · Professional 1 year · until/);
+  assert.match(card.note, /SACCO Manager · Professional 1 year · expires/);
+  assert.match(card.address, /SACCO Manager · Professional 1 year · expires/);
   assert.equal(card.subscriptionExpires, until.toISOString().slice(0, 10));
   const r = await call('GET', '/v1/admin/billing');
   assert.ok(r.body.events.some((x) => x.plan === 'Professional 1 year' && x.expires_at), 'the console lists the licence with its plan and expiry');

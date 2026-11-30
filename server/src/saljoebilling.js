@@ -192,50 +192,47 @@ async function send(ev, biz, book) {
   const ts = iso(ev.created_at);
   const ops = [];
   let n = 0;
-  const op = (kind, payload) => ops.push({ opId: `bill-${ev.id}-${++n}`, kind, payload });
+  // most ops are keyed per event; a party or product op gets a stable opId of its own so the same
+  // record updates in place (a new opId only when its content changes) instead of being frozen on first write.
+  const op = (kind, payload, opId) => ops.push({ opId: opId || `bill-${ev.id}-${++n}`, kind, payload });
+  const expDay = ev.expires_at ? iso(ev.expires_at).slice(0, 10) : null;
+  const slug = (s) => String(s || 'subscription').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'subscription';
+  const planTxt = ev.plan || (ev.kind === 'signup' ? 'Free trial' : 'subscription');
 
-  /* the subscriber. Created once, then refreshed on each event so the customer card under Parties
-     always shows the current plan and when it runs out — the licence expiry you monitor there. */
+  /* the subscriber. The card under Parties carries the plan and when it runs out, right in its details,
+     so you can tell clients apart and see the expiry. The opId is tied to that content, so re-running
+     "Add everyone signed up so far" updates an existing client without disturbing invoices already
+     priced or paid. A bare payment carries no plan/expiry, so it never rewrites the card. */
   let party = null;
   if (ev.account_id) {
     party = (await q('select party_id from billing_parties where business_id = $1 and product = $2 and account_id = $3',
       [biz.id, ev.product, ev.account_id])).rows[0]?.party_id || null;
-    const fresh = !party;
     if (!party) party = `cus_${ev.product}_${String(ev.account_id).replace(/[^a-z0-9]/gi, '').slice(0, 24)}`;
-    // Write the subscriber the first time, and refresh it whenever the plan runs to a new date, so
-    // its card under Parties shows the current plan and expiry. A bare payment changes neither, so it
-    // leaves the record alone (one customer record, upserted only when there is something new to show).
-    if (fresh || ev.expires_at) {
+    if (ev.kind !== 'payment') {
       const name = ev.name || (ev.email ? ev.email.split('@')[0] : 'Subscriber');
       const since = ((await q('select min(created_at) as t from billing_events where account_id = $1 and product = $2', [ev.account_id, ev.product])).rows[0]?.t) || ev.created_at;
-      const expiryDay = ev.expires_at ? iso(ev.expires_at).slice(0, 10) : null;
-      const planBit = ev.plan ? ` · ${ev.plan}` : '';
-      const expiryBit = expiryDay ? (new Date(ev.expires_at) < new Date() ? ` · expired ${expiryDay}` : ` · until ${expiryDay}`) : '';
+      const expiryBit = expDay ? (new Date(ev.expires_at) < new Date() ? ` · expired ${expDay}` : ` · expires ${expDay}`) : '';
+      const details = `${label} · ${planTxt}${expiryBit}${ev.email ? ' · ' + ev.email : ''}`;
       op('record.upsert', { coll: 'parties', recId: party, doc: {
         id: party, name: `${name} (${label})`, type: 'customer', phone: ev.phone || '', email: ev.email || '',
-        address: `${label} subscriber · ${ev.email || 'no email'}`,
-        note: `${label}${planBit}${expiryBit}`,
-        subscriptionProduct: label, subscriptionPlan: ev.plan || null, subscriptionExpires: expiryDay,
+        address: details, note: details,
+        subscriptionProduct: label, subscriptionPlan: ev.plan || null, subscriptionExpires: expDay,
         openingBalance: 0, creditLimit: 0, points: 0, active: true, openingDate: iso(since).slice(0, 10),
-      } });
+      }, }, `party-${party}-${slug(planTxt)}-${expDay || 'none'}`);
     }
   }
 
-  /* the service item the invoices are for, once per business and product */
-  let item = (await q('select item_id from billing_items where business_id = $1 and product = $2', [biz.id, ev.product])).rows[0]?.item_id || null;
-  // every subscriber — a sign-up/trial as well as a plan bought or a licence issued — becomes an
-  // invoice in SALJOE TECH's books, so the developer can price it and take payment. The amount is the
-  // plan's standard price when a fee was not set (resolved by the caller into ev.amount); a trial with
-  // no plan comes in at 0 for the developer to price.
-  const expDay = ev.expires_at ? iso(ev.expires_at).slice(0, 10) : null;
+  /* the service item: one per product AND plan ("Genius Pro — Pro Yearly", "Genius Pro — Free trial"…),
+     so the licence type shows on the invoice and the Services list tells them apart. */
   const needItem = (ev.kind === 'signup' || ev.kind === 'purchase' || ev.kind === 'licence');
-  if (!item && needItem) {
-    item = `prd_saljoe_${ev.product}`;
+  let item = null;
+  if (needItem) {
+    item = `prd_saljoe_${ev.product}_${slug(planTxt)}`;
     op('record.upsert', { coll: 'products', recId: item, doc: {
-      id: item, sku: `SUB-${ev.product.toUpperCase()}`, name: `${label} subscription`, unit: 'pcs', category: 'Subscriptions',
+      id: item, sku: `SUB-${ev.product.toUpperCase()}`, name: `${label} — ${planTxt}`, unit: 'pcs', category: 'Subscriptions',
       cost: 0, price: 0, taxRate: 0, stock: {}, reorder: 0, warrantyMonths: 0, active: true,
       kind: 'service', trackInventory: false, priceChangeAllowed: true,
-    } });
+    }, }, `prod-${item}`);
   }
 
   let saleId = null, saleNo = null;
