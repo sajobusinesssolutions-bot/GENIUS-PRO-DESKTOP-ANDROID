@@ -75,30 +75,32 @@ test('once the business has its copy, the waiting sign-up arrives as a customer 
   await call('POST', '/v1/admin/billing/retry');
   assert.equal((await event(`genius_signup:${OWNER}`)).status, 'sent');
   const ops = await opsOf();
-  assert.equal(ops.length, 1);
-  assert.equal(ops[0].kind, 'record.upsert');
-  const p = ops[0].payload;
-  assert.equal(p.coll, 'parties');
+  const p = ops.find((o) => o.kind === 'record.upsert' && o.payload.coll === 'parties')?.payload;
+  assert.ok(p, 'the subscriber arrives as a customer');
   assert.match(p.doc.name, /Kato Stores \(Genius Pro\)/);
   assert.deepEqual([p.doc.type, p.doc.phone, p.doc.email], ['customer', '0772123456', 'shop@x.ug']);
+  assert.ok(ops.some((o) => o.kind === 'sale.commit' && o.payload.total === 0), 'a sign-up now also comes in as an invoice at 0, to be priced');
   assert.ok(woken.length >= 1 && woken.at(-1)[2] === 'saljoe-billing', 'devices waiting on the business are woken');
 });
 
 test('a plan bought by mobile money is an invoice, its journal and the receipt that settles it', async () => {
   await billing.bill({ product: 'genius', kind: 'purchase', accountId: OWNER, plan: 'Pro 1 year', amount: 600000, paid: 600000, method: 'momo', note: 'MTN 0772123456 · 555', ref: 'genius_purchase:7' });
   await billing.drain();
-  const ops = (await opsOf()).slice(1);
-  assert.deepEqual(ops.map((o) => o.kind), ['record.upsert', 'sale.commit', 'journal.post', 'payment.record', 'journal.post']);
-  assert.equal(ops[0].payload.coll, 'products');
-  assert.equal(ops[0].payload.doc.kind, 'service');
-  const sale = ops[1].payload;
-  assert.equal(sale.no, 'SUB-' + String((await event('genius_purchase:7')).id).padStart(5, '0'));
+  const all = await opsOf();
+  const pid = (await event('genius_purchase:7')).id;
+  const sale = all.find((o) => o.kind === 'sale.commit' && o.payload.ref === 'genius_purchase:7')?.payload;
+  assert.ok(sale, 'the purchase is an invoice');
+  assert.equal(sale.no, 'SUB-' + String(pid).padStart(5, '0'));
   assert.deepEqual([sale.total, sale.due, sale.method, sale.warehouse, sale.userId], [600000, 600000, 'credit', 'wh_kla', 'usr_amar']);
   assert.match(sale.lines[0].name, /Genius Pro — Pro 1 year/);
-  assert.ok(balanced(ops[2].payload) && ops[2].payload.lines.some((l) => l.acc === 'n_ar' && l.dr === 600000));
-  const pay = ops[3].payload;
-  assert.deepEqual([pay.amount, pay.direction, pay.accountId, pay.allocations[0].docId, pay.allocations[0].amount], [600000, 'in', 'acc_momo', sale.id, 600000]);
-  assert.ok(balanced(ops[4].payload) && ops[4].payload.lines.some((l) => l.acc === 'acc_momo' && l.dr === 600000));
+  assert.ok(all.some((o) => o.kind === 'record.upsert' && o.payload.coll === 'products' && o.payload.doc.kind === 'service'), 'a service product is used');
+  const sj = all.find((o) => o.kind === 'journal.post' && o.payload.ref === sale.no)?.payload;
+  assert.ok(sj && balanced(sj) && sj.lines.some((l) => l.acc === 'n_ar' && l.dr === 600000), 'the sale journal');
+  const pay = all.find((o) => o.kind === 'payment.record' && o.payload.allocations?.[0]?.docId === sale.id)?.payload;
+  assert.ok(pay, 'the receipt');
+  assert.deepEqual([pay.amount, pay.direction, pay.accountId, pay.allocations[0].amount], [600000, 'in', 'acc_momo', 600000]);
+  const pj = all.find((o) => o.kind === 'journal.post' && o.payload.id === `jnl_bill_${pid}_p`)?.payload;
+  assert.ok(pj && balanced(pj) && pj.lines.some((l) => l.acc === 'acc_momo' && l.dr === 600000), 'the receipt journal');
 });
 
 test('the same purchase is never billed twice', async () => {
@@ -172,4 +174,18 @@ test('a licence with no fee set yet still becomes an invoice, so it can be price
   assert.ok(sale, 'an invoice (sale.commit) was created even though the fee is 0');
   assert.equal(sale.payload.total, 0);
   assert.equal(sale.payload.due, 0);
+});
+
+test('the invoice line shows the licence expiry, so the service reads "… (until date)"', async () => {
+  const ACC = '77777777-7777-4777-8777-777777777777';
+  await q(`insert into accounts (id, email, name) values ($1, 'mgr@lake-sacco.ug', 'Lake SACCO')`, [ACC]);
+  const until = new Date(Date.now() + 200 * 864e5);
+  await billing.bill({ product: 'sacco', kind: 'licence', accountId: ACC, plan: 'Professional 1 year', amount: 500000, expires: until, ref: 'sacco_licence:950' });
+  await billing.drain();
+  const sale = (await q(`select op_id, kind, payload from ops where business_id = 'biz-saljoe' order by seq`)).rows
+    .map((r) => ({ kind: r.kind, payload: typeof r.payload === 'string' ? JSON.parse(r.payload) : r.payload }))
+    .find((o) => o.kind === 'sale.commit' && o.payload.ref === 'sacco_licence:950')?.payload;
+  assert.ok(sale, 'the invoice exists');
+  assert.match(sale.lines[0].name, /until \d{4}-\d{2}-\d{2}/, 'the line name carries the expiry');
+  assert.equal(sale.lines[0].expiresAt && sale.lines[0].expiresAt.slice(0, 10), until.toISOString().slice(0, 10));
 });

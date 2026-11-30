@@ -37,6 +37,22 @@ function uuidFrom(tag) {
 }
 const DEVICE_UUID = uuidFrom('device');   // the billing "device", as a uuid for ops.device_id
 
+/* The plan's standard price, from the developer's own Prices, used to fill an invoice whose fee was
+   not set. Best-effort: a product whose price table or keys differ comes back 0 (the developer prices
+   it by hand). Genius term keys (year/month/quarter) differ from its licence term (yearly/monthly…). */
+async function listPrice(product, plan, term) {
+  try {
+    if (!plan) return 0;
+    if (product === 'sacco') return Number((await q('select price from sacco_prices where tier = $1 and term = $2', [plan, term || '1y'])).rows[0]?.price) || 0;
+    if (product === 'tallix') return Number((await q('select price from school_prices where plan = $1 and term = $2', [plan, term || '1y'])).rows[0]?.price) || 0;
+    if (product === 'genius') {
+      const t = term === 'yearly' ? 'year' : term === 'monthly' ? 'month' : term === 'quarterly' ? 'quarter' : (term || 'year');
+      return Number((await q('select price from genius_prices where plan = $1 and term = $2', [plan, t])).rows[0]?.price) || 0;
+    }
+  } catch { /* table/keys differ: leave it for the developer to price */ }
+  return 0;
+}
+
 const PRODUCTS = {
   genius: 'Genius Pro',
   sacco: 'SACCO Manager',
@@ -207,10 +223,12 @@ async function send(ev, biz, book) {
 
   /* the service item the invoices are for, once per business and product */
   let item = (await q('select item_id from billing_items where business_id = $1 and product = $2', [biz.id, ev.product])).rows[0]?.item_id || null;
-  // every plan bought or licence issued gets an invoice — even when the fee is not set yet (amount 0),
-  // so it shows in SALJOE TECH's books as a bill the developer can price and take payment on. Only a
-  // free sign-up/trial stays a plain customer with no invoice.
-  const needItem = (ev.kind === 'purchase' || ev.kind === 'licence');
+  // every subscriber — a sign-up/trial as well as a plan bought or a licence issued — becomes an
+  // invoice in SALJOE TECH's books, so the developer can price it and take payment. The amount is the
+  // plan's standard price when a fee was not set (resolved by the caller into ev.amount); a trial with
+  // no plan comes in at 0 for the developer to price.
+  const expDay = ev.expires_at ? iso(ev.expires_at).slice(0, 10) : null;
+  const needItem = (ev.kind === 'signup' || ev.kind === 'purchase' || ev.kind === 'licence');
   if (!item && needItem) {
     item = `prd_saljoe_${ev.product}`;
     op('record.upsert', { coll: 'products', recId: item, doc: {
@@ -225,13 +243,16 @@ async function send(ev, biz, book) {
     const A = Math.round(Number(ev.amount));
     saleId = `sal_bill_${ev.id}`;
     saleNo = `SUB-${String(ev.id).padStart(5, '0')}`;
-    const lineName = `${label}${ev.plan ? ' — ' + ev.plan : ''}`;
+    // the line carries the plan and when it runs out, so the service's expiry shows on the invoice and
+    // in the item's sales history
+    const lineName = `${label}${ev.plan ? ' — ' + ev.plan : ''}${expDay ? ` (until ${expDay})` : ''}`;
+    const lineNote = [ev.note, expDay ? `Expires ${expDay}` : null].filter(Boolean).join(' · ') || null;
     op('sale.commit', {
       id: saleId, no: saleNo, ts, partyId: party, userId: owner, till: 'SALJOE billing', warehouse: wh,
       lines: [{ productId: item, name: lineName, sku: `SUB-${ev.product.toUpperCase()}`, unit: 'pcs', qty: 1, price: A, cost: 0, taxRate: 0,
-        ...(ev.note ? { note: ev.note } : {}) }],
+        ...(lineNote ? { note: lineNote } : {}), ...(expDay ? { expiresAt: ev.expires_at } : {}) }],
       discount: 0, redeemed: 0, gross: A, tax: 0, total: A, cogs: 0,
-      note: `${label} ${ev.kind === 'licence' ? 'licence issued' : 'bought in the app'}${ev.email ? ' · ' + ev.email : ''}`,
+      note: `${label} ${ev.kind === 'licence' ? 'licence issued' : ev.kind === 'signup' ? 'sign-up' : 'bought in the app'}${expDay ? ' · expires ' + expDay : ''}${ev.email ? ' · ' + ev.email : ''}`,
       method: 'credit', paid: 0, paidAtSale: 0, due: A,
       status: 'complete', synced: true, fiscal: 'off', fdn: null, ref: ev.ref || undefined,
     });
@@ -348,9 +369,9 @@ export default async function billingRoutes(app) {
   app.post('/v1/admin/billing/backfill', async (req, reply) => {
     if (!(await developer(req, reply))) return reply;
     await migrate();
-    // a plan/licence that was sent before unpriced ones made invoices only added a customer:
-    // put it back so this run gives it its invoice (sent, paid ones already have a sale and are left alone)
-    await q(`update billing_events set status = 'pending', error = null where kind in ('purchase','licence') and status = 'sent' and (sale_id is null or sale_id = '')`).catch(() => null);
+    // anything sent before every subscriber got an invoice only added a customer: put it back so this
+    // run gives it its invoice (sent events that already have a sale are left alone)
+    await q(`update billing_events set status = 'pending', error = null where kind in ('signup','purchase','licence') and status = 'sent' and (sale_id is null or sale_id = '')`).catch(() => null);
     const has = async (sql, id) => { try { return !!(await q(sql, [id])).rows[0]; } catch { return false; } };
     const one = async (sql, id) => { try { return (await q(sql, [id])).rows[0] || null; } catch { return null; } };
     const termLabel = (t) => t === '1y' ? '1 year' : t === '3y' ? '3 years' : t === 'lifetime' ? 'lifetime' : (t || '');
@@ -367,11 +388,11 @@ export default async function billingRoutes(app) {
       // the current paid licence, so an already-active client shows its plan and expiry (same ref
       // as the live hooks, so a licence already billed is not billed again)
       const sl = await one(`select id, tier, term, amount, expires_at from sacco_licences where account_id = $1 and coalesce(status,'active') = 'active' order by expires_at desc nulls last limit 1`, a.id);
-      if (sl) { await bill({ product: 'sacco', kind: 'licence', accountId: a.id, plan: `${sl.tier || ''} ${termLabel(sl.term)}`.trim(), amount: Number(sl.amount) || 0, expires: sl.expires_at, ref: `sacco_licence:${sl.id}` }); lic++; }
+      if (sl) { await bill({ product: 'sacco', kind: 'licence', accountId: a.id, plan: `${sl.tier || ''} ${termLabel(sl.term)}`.trim(), amount: Number(sl.amount) || await listPrice('sacco', sl.tier, sl.term), expires: sl.expires_at, ref: `sacco_licence:${sl.id}` }); lic++; }
       const tl = await one(`select id, plan, term, amount, expires_at from school_licences where account_id = $1 and coalesce(status,'active') = 'active' order by expires_at desc nulls last limit 1`, a.id);
-      if (tl) { await bill({ product: 'tallix', kind: 'licence', accountId: a.id, plan: `${tl.plan === 'basic' ? 'Basic' : 'Pro'} ${termLabel(tl.term)}`.trim(), amount: Number(tl.amount) || 0, expires: tl.expires_at, ref: `tallix_licence:${tl.id}` }); lic++; }
+      if (tl) { await bill({ product: 'tallix', kind: 'licence', accountId: a.id, plan: `${tl.plan === 'basic' ? 'Basic' : 'Pro'} ${termLabel(tl.term)}`.trim(), amount: Number(tl.amount) || await listPrice('tallix', tl.plan, tl.term), expires: tl.expires_at, ref: `tallix_licence:${tl.id}` }); lic++; }
       const gl = await one(`select id, plan, term, expires_at from licences where account_id = $1 and coalesce(status,'active') = 'active' and plan is distinct from 'trial' order by started_at desc nulls last limit 1`, a.id);
-      if (gl) { await bill({ product: 'genius', kind: 'licence', accountId: a.id, plan: `${gl.plan || ''} ${termLabel(gl.term)}`.trim(), amount: 0, expires: gl.expires_at, ref: `genius_licence:${gl.id}` }); lic++; }
+      if (gl) { await bill({ product: 'genius', kind: 'licence', accountId: a.id, plan: `${gl.plan || ''} ${termLabel(gl.term)}`.trim(), amount: await listPrice('genius', gl.plan, gl.term), expires: gl.expires_at, ref: `genius_licence:${gl.id}` }); lic++; }
     }
     return { ok: true, accounts: n, licences: lic };
   });
