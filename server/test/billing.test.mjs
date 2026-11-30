@@ -160,3 +160,16 @@ test('the billing device is registered so ops pass the devices foreign key', asy
   const ops = (await q(`select distinct device_id from ops where business_id = 'biz-saljoe'`)).rows;
   assert.ok(ops.every((o) => o.device_id === dev[0].id), 'every billing op uses the registered device');
 });
+
+test('a licence with no fee set yet still becomes an invoice, so it can be priced later', async () => {
+  const ACC = '66666666-6666-4666-8666-666666666666';
+  await q(`insert into accounts (id, email, name) values ($1, 'head@green-sacco.ug', 'Green SACCO')`, [ACC]);
+  await billing.bill({ product: 'sacco', kind: 'licence', accountId: ACC, plan: 'Professional 1 year', amount: 0, ref: 'sacco_licence:900' });
+  await billing.drain();
+  assert.equal((await event('sacco_licence:900')).status, 'sent');
+  const ops = (await q(`select op_id, kind, payload from ops where business_id = 'biz-saljoe' order by seq`)).rows.map((r) => ({ kind: r.kind, payload: typeof r.payload === 'string' ? JSON.parse(r.payload) : r.payload }));
+  const sale = ops.filter((o) => o.kind === 'sale.commit' && o.payload.ref === 'sacco_licence:900').at(-1);
+  assert.ok(sale, 'an invoice (sale.commit) was created even though the fee is 0');
+  assert.equal(sale.payload.total, 0);
+  assert.equal(sale.payload.due, 0);
+});

@@ -207,7 +207,10 @@ async function send(ev, biz, book) {
 
   /* the service item the invoices are for, once per business and product */
   let item = (await q('select item_id from billing_items where business_id = $1 and product = $2', [biz.id, ev.product])).rows[0]?.item_id || null;
-  const needItem = (ev.kind === 'purchase' || ev.kind === 'licence') && ev.amount > 0;
+  // every plan bought or licence issued gets an invoice — even when the fee is not set yet (amount 0),
+  // so it shows in SALJOE TECH's books as a bill the developer can price and take payment on. Only a
+  // free sign-up/trial stays a plain customer with no invoice.
+  const needItem = (ev.kind === 'purchase' || ev.kind === 'licence');
   if (!item && needItem) {
     item = `prd_saljoe_${ev.product}`;
     op('record.upsert', { coll: 'products', recId: item, doc: {
