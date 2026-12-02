@@ -32,7 +32,7 @@ export default function VersionGate({ children }: { children: React.ReactNode })
         </View>
         <Text style={{ fontFamily: fonts.uiExtra, fontSize: 20, color: colors.ink, marginTop: 18, textAlign: 'center' }}>Update required</Text>
         <Text style={{ fontFamily: fonts.ui, fontSize: 14, lineHeight: 21, color: colors.soft, marginTop: 10, textAlign: 'center' }}>
-          {db?.firm.name || 'These books'} {db?.firm.name ? 'was' : 'were'} last opened with Genius Pro {db?.firm.minAppVersion}. This phone has {APP_VERSION}.
+          {db?.firm.name || 'These books'} {db?.firm.name ? 'was' : 'were'} last opened with Genius POS {db?.firm.minAppVersion}. This phone has {APP_VERSION}.
           Update to the latest version to continue — your books are safe and waiting.
         </Text>
       </View>

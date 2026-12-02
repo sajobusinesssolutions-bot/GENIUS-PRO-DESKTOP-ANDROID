@@ -7,6 +7,7 @@ import { AppDataProvider } from './src/data/AppDataContext';
 import { AuthProvider } from './src/data/AuthContext';
 import LicenceKeeper from './src/data/LicenceKeeper';
 import SyncKeeper from './src/data/SyncKeeper';
+import SaljoeHubKeeper from './src/data/SaljoeHubKeeper';
 import DeviceGate from './src/components/DeviceGate';
 import StorageKeeper from './src/data/StorageKeeper';
 import BackupKeeper from './src/data/BackupKeeper';
@@ -58,6 +59,7 @@ export default function App() {
             <BackupKeeper />
             <OwnerSummaryKeeper />
             <NotifyKeeper />
+            <SaljoeHubKeeper />
             <CrashContext />
             <ErrorBoundary>
               <VersionGate>

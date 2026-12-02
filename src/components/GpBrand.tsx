@@ -1,5 +1,5 @@
 /**
- * The Genius Pro look for the doors into the app: the navy panel with its dot
+ * The Genius POS look for the doors into the app: the navy panel with its dot
  * grid and big circle, the logo row, the Sell / Stock / Profit chips, the
  * receipt drawing, the sign-in fields and buttons, and the Lock's dots and
  * keypad. Used by AuthScreens (sign in) and PinLockScreen.
@@ -42,8 +42,8 @@ export function BigCircle({ size = 300, style }: { size?: number; style?: StyleP
 export function BrandRow({ size = 32 }: { size?: number }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-      <Image source={MARK} style={{ width: size, height: size, borderRadius: size * 0.22 }} accessibilityLabel="Genius Pro" />
-      <Text style={{ fontFamily: fonts.uiExtra, fontSize: 17, color: '#fff', letterSpacing: -0.2 }}>Genius Pro</Text>
+      <Image source={MARK} style={{ width: size, height: size, borderRadius: size * 0.22 }} accessibilityLabel="Genius POS" />
+      <Text style={{ fontFamily: fonts.uiExtra, fontSize: 17, color: '#fff', letterSpacing: -0.2 }}>Genius POS</Text>
     </View>
   );
 }

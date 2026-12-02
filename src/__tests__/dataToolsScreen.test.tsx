@@ -27,7 +27,7 @@ jest.mock('../data/deviceBackup', () => ({
   forgetBackupFolder: async () => undefined,
   loadChosenFolder: async () => null,
   backupBase64: async () => '',
-  OUTSIDE_FOLDER: 'Genius Pro Backups',
+  OUTSIDE_FOLDER: 'Genius POS Backups',
 }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(async () => true), shareAsync: jest.fn(async () => undefined) }));

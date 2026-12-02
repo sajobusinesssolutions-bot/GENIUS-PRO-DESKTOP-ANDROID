@@ -80,11 +80,11 @@ export function writeBackup(db: DB, auto = false): DeviceBackup {
  *
  * The app's own storage goes when the app is uninstalled. So backups are also
  * written to a folder the person can see in their file manager —
- * Downloads/Genius Pro Backups. Android lets an app write outside its own
+ * Downloads/Genius POS Backups. Android lets an app write outside its own
  * storage only to a folder the person has picked once; the permission is kept,
  * so after that every backup lands there by itself.
  */
-export const OUTSIDE_FOLDER = 'Genius Pro Backups';
+export const OUTSIDE_FOLDER = 'Genius POS Backups';
 const FOLDER_KEY = 'genius.backupFolderUri';
 const DOWNLOADS_URI = 'content://com.android.externalstorage.documents/tree/primary%3ADownload';
 let chosenFolder: string | null = null;
@@ -97,7 +97,7 @@ export async function loadChosenFolder(): Promise<string | null> {
 
 export function chosenFolderUri(): string | null { return chosenFolder; }
 
-/** Where backups also go, in words: "Download/Genius Pro Backups". */
+/** Where backups also go, in words: "Download/Genius POS Backups". */
 export function chosenFolderText(): string | null {
   if (!chosenFolder) return null;
   const tail = decodeURIComponent(chosenFolder).split(/[:/]/).filter(Boolean).slice(-2).join('/');
@@ -106,7 +106,7 @@ export function chosenFolderText(): string | null {
 
 /**
  * Asks the person to allow Downloads (Android opens the folder picker there),
- * then makes "Genius Pro Backups" inside whatever they chose and remembers it.
+ * then makes "Genius POS Backups" inside whatever they chose and remembers it.
  */
 export async function chooseBackupFolder(): Promise<string | null> {
   if (Platform.OS !== 'android') return null;

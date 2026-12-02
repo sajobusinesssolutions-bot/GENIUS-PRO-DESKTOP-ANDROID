@@ -1,7 +1,7 @@
 /**
  * EDITIONS — one app, three kinds of business.
  *
- * Genius Pro comes as a Retail, a Restaurant and a Pharmacy edition. The
+ * Genius POS comes as a Retail, a Restaurant and a Pharmacy edition. The
  * edition follows the business type chosen at onboarding, and decides three
  * things:
  *
@@ -141,7 +141,7 @@ export function editionOfType(t: string | null | undefined): Edition {
 /**
  * The edition this account may set up and open. The automatic trial every new
  * account gets is Retail; a Restaurant or Pharmacy licence, trial or paid, is
- * granted by Genius Pro in the developer console.
+ * granted by Genius POS in the developer console.
  */
 export function licensedEdition(server: { edition?: string; plan?: string | null } | null | undefined, onPhone: { edition?: string } | null | undefined): Edition {
   return licensedEditions(server, onPhone)[0];
@@ -188,18 +188,18 @@ export function businessAllowance(
 
 export function businessLimitWords(a: { max: number; used: number }): string {
   return 'Your plan allows ' + a.max + ' business' + (a.max === 1 ? '' : 'es') + ' and ' + a.used + (a.used === 1 ? ' is' : ' are')
-    + ' in use. Starter allows one and Pro up to three — for more, ask Genius Pro for a quote (Licence → Get a quote), or deactivate a business you no longer use.';
+    + ' in use. Starter allows one and Pro up to three — for more, ask Genius POS for a quote (Licence → Get a quote), or deactivate a business you no longer use.';
 }
 
 /** Why another edition cannot be chosen, in words. */
 export function editionLockReason(allowedIn: Edition | Edition[], wanted: Edition): string {
   const all = Array.isArray(allowedIn) ? allowedIn : [allowedIn];
   if (all.length > 1) {
-    return 'Your licence covers ' + all.map((e) => EDITIONS[e].name).join(' and ') + '. A ' + EDITIONS[wanted].name + ' business needs that edition added — contact Genius Pro.';
+    return 'Your licence covers ' + all.map((e) => EDITIONS[e].name).join(' and ') + '. A ' + EDITIONS[wanted].name + ' business needs that edition added — contact Genius POS.';
   }
   const allowed = all[0];
   if (allowed === 'retail') {
-    return 'The free trial is for the Retail edition. A ' + EDITIONS[wanted].name + ' trial or licence is given by Genius Pro — contact us to get one.';
+    return 'The free trial is for the Retail edition. A ' + EDITIONS[wanted].name + ' trial or licence is given by Genius POS — contact us to get one.';
   }
   return 'Your licence is for the ' + EDITIONS[allowed].name + ' edition, so only a ' + EDITIONS[allowed].name.toLowerCase() + ' business can be set up or opened on it.';
 }

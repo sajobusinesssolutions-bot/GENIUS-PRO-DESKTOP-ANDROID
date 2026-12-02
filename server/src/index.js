@@ -31,6 +31,7 @@ import businessRemoveRoutes from './businessremove.js';
 import schoolBookRoutes from './schoolbooks.js';
 import saccoLicenceRoutes from './saccolicences.js';
 import siteChatRoutes from './sitechat.js';
+import hubRoutes from './hub.js';
 import billingRoutes from './saljoebilling.js';   // every subscription into SALJOE TECH's books
 import guardRoutes from './appguard.js';   // leases for offline keys, tamper reports
 
@@ -118,6 +119,7 @@ await app.register(schoolBookRoutes);
 await app.register(saccoLicenceRoutes);
 // the live chat on saljoe.tech: visitors write, SALJOE TECH replies by the emailed link (sitechat.js)
 await app.register(siteChatRoutes);
+await app.register(hubRoutes);
 
 
 /*

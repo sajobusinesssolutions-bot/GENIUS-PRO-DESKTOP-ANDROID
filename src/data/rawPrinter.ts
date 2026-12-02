@@ -47,8 +47,8 @@ function tcp(): any {
   try { return require('react-native-tcp-socket').default; } catch { return null; }
 }
 const inExpoGo = () => Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
-const NOT_HERE_GO = ' This copy of the app cannot use it (Expo Go has no Bluetooth or network printing). Install the Genius Pro app (APK) to print.';
-const NOT_HERE_BUILD = ' The printer part of the app did not load. Close Genius Pro fully and open it again; if this keeps happening, install the latest Genius Pro APK.';
+const NOT_HERE_GO = ' This copy of the app cannot use it (Expo Go has no Bluetooth or network printing). Install the Genius POS app (APK) to print.';
+const NOT_HERE_BUILD = ' The printer part of the app did not load. Close Genius POS fully and open it again; if this keeps happening, install the latest Genius POS APK.';
 const notHere = () => (inExpoGo() ? NOT_HERE_GO : NOT_HERE_BUILD);
 
 /* ---------------- permissions ---------------- */
@@ -61,13 +61,13 @@ async function askBluetooth(): Promise<void> {
     : [PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];
   const got = await PermissionsAndroid.requestMultiple(want);
   if (want.some((p) => got[p] === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN)) {
-    throw new PrinterError('Bluetooth permission was turned off for Genius Pro, so Android will not ask again. '
-      + 'Open the phone\'s Settings, Apps, Genius Pro, Permissions, and allow ' + (api >= 31 ? '"Nearby devices".' : '"Location".'));
+    throw new PrinterError('Bluetooth permission was turned off for Genius POS, so Android will not ask again. '
+      + 'Open the phone\'s Settings, Apps, Genius POS, Permissions, and allow ' + (api >= 31 ? '"Nearby devices".' : '"Location".'));
   }
   if (!want.every((p) => got[p] === PermissionsAndroid.RESULTS.GRANTED)) {
     throw new PrinterError(api >= 31
-      ? 'Allow "Nearby devices" for Genius Pro so it can find Bluetooth printers.'
-      : 'Allow location for Genius Pro. Android needs it to scan for Bluetooth printers.');
+      ? 'Allow "Nearby devices" for Genius POS so it can find Bluetooth printers.'
+      : 'Allow location for Genius POS. Android needs it to scan for Bluetooth printers.');
   }
 }
 
@@ -253,7 +253,7 @@ export function testPage(shop: string, printerName: string, paper: '58mm' | '80m
   line('If you can read this,');
   line('the printer is ready.');
   line();
-  line('Genius Pro');
+  line('Genius POS');
   out.push(LF, LF, LF, GS, 0x56, 0x42, 0x00); // feed and partial cut
   return Uint8Array.from(out);
 }

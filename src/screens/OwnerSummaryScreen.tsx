@@ -97,7 +97,7 @@ export default function OwnerSummaryScreen() {
         <ToggleRow label="Email it automatically" sub="Arrives without anyone tapping anything" on={autoEmail} onChange={setAutoEmail} />
         {!signedIn ? (
           <Text style={{ fontFamily: fonts.uiSemi, fontSize: 12.5, color: colors.warn, marginTop: 8 }}>
-            Email is sent through your Genius Pro account. Sign in under Settings → Cloud for it to work.
+            Email is sent through your Genius POS account. Sign in under Settings → Cloud for it to work.
           </Text>
         ) : null}
       </View>

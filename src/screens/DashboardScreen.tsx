@@ -24,6 +24,7 @@ import ScrollView from '../components/KeyScroll';
 import { Pressable } from '../components/Press';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, fonts } from '../theme';
+import { SaljoeNotices, SaljoeSignup, useSaljoeSignup } from '../components/SaljoeHub';
 import { useAppData } from '../data/AppDataContext';
 import { canFor } from '../data/perms';
 import { Banner } from '../components/ui';
@@ -204,6 +205,9 @@ type Need = { t: string; sub: string; route: string; params?: Record<string, unk
 
 export default function DashboardScreen() {
   const go = useGo();
+  /* The SALJOE TECH sign-up and notices live here and ONLY here. A notice
+     over a sale being rung up costs somebody a sale. */
+  const [needsSaljoe, setNeedsSaljoe] = useSaljoeSignup();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const {
@@ -432,6 +436,14 @@ export default function DashboardScreen() {
             <Icon name="chev" size={17} color={GP.blue} />
           </Pressable>
         ) : null}
+        {/* SALJOE TECH: the sign-up once, then product news. Below the licence warning on purpose: a
+            lapsed licence matters more to a shopkeeper than our product
+            news does. */}
+        <View style={{ marginHorizontal: 16, marginTop: 14 }}>
+          {needsSaljoe
+            ? <SaljoeSignup onDone={() => setNeedsSaljoe(false)} />
+            : <SaljoeNotices />}
+        </View>
         {!online ? (
           <Banner tone="w" icon="cloud" text={'Now offline — ' + plural(queued, 'change') + ' waiting to go up'} />
         ) : queued && queueStuck(db, nowTick) ? (

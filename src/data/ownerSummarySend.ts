@@ -33,7 +33,7 @@ export const summarySubject = (d: DB, now = new Date()) =>
 export async function emailToday(d: DB, money: (n: number) => string, refresh: string | undefined, to?: string): Promise<{ ok: true } | { ok: false; why: string }> {
   const address = (to || d.settings.ownerSummary?.email || '').trim();
   if (!address) return { ok: false, why: 'Add the owner\'s email address first.' };
-  if (!refresh) return { ok: false, why: 'Sign in to your Genius Pro account to send by email.' };
+  if (!refresh) return { ok: false, why: 'Sign in to your Genius POS account to send by email.' };
   const s = await refreshSession(refresh);
   if (!s.ok) return { ok: false, why: "Can't connect to the internet. Check your connection." };
   const r = await emailSummary(s.value.access, address, summarySubject(d), daySummary(d, money));

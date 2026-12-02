@@ -112,6 +112,6 @@ export function daySummary(d: DB, money: (n: number) => string, now = new Date()
     watch.forEach((w) => lines.push('  • ' + w));
   }
   lines.push('');
-  lines.push('— Genius Pro');
+  lines.push('— Genius POS');
   return lines.join('\n');
 }

@@ -29,6 +29,7 @@ import { useGo } from '../nav/navigate';
 import { plural } from '../data/helpers';
 import { planSummary } from '../data/logic';
 import { NUMBER_LABEL, BUILD } from '../data/defaults';
+import { SaljoeSettings, InviteBusiness } from '../components/SaljoeHub';
 import { resetTips } from '../components/FirstTimeTip';
 import type { NumberingKey, Settings, BelowCost, Costing } from '../data/types';
 import { editionOf } from '../data/editions';
@@ -295,6 +296,17 @@ export default function SettingsScreen() {
                 value={plan.name === 'Free trial' || plan.left === 'Choose a plan' || plan.left === 'Renew' ? 'Paid plans only' : !isPro() ? 'On Pro' : db.sync.on ? (db.sync.pending.length ? plural(db.sync.pending.length, 'change') + ' waiting' : 'On this phone only') : 'Off'}
                 onPress={() => go('Sync')}
               />
+            </SettingGroup>
+
+            {/* SALJOE TECH: which ways we may send product news, and the code
+                that credits this shop when it brings another one in. The rules
+                about consent are the server's, not this screen's. */}
+            <SettingGroup title="Messages from SALJOE TECH">
+              <View style={{ paddingHorizontal: 14, paddingBottom: 6 }}><SaljoeSettings /></View>
+            </SettingGroup>
+
+            <SettingGroup title="Invite a business">
+              <View style={{ paddingHorizontal: 14, paddingBottom: 10 }}><InviteBusiness /></View>
             </SettingGroup>
 
             <SettingGroup title="About">

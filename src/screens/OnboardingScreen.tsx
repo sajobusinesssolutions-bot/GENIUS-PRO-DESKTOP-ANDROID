@@ -155,7 +155,7 @@ export default function OnboardingScreen({ navigation }: Props) {
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={{ fontFamily: fonts.uiBold, fontSize: 14, color: colors.ink }}>{t.label}</Text>
-                    <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: colors.faint, marginTop: 2 }}>{locked ? 'Needs a ' + EDITIONS[t.id].name + ' licence from Genius Pro' : t.sub}</Text>
+                    <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: colors.faint, marginTop: 2 }}>{locked ? 'Needs a ' + EDITIONS[t.id].name + ' licence from Genius POS' : t.sub}</Text>
                   </View>
                   {locked ? <Icon name="lock" size={18} color={colors.faint} /> : on ? <Icon name="check" size={20} color={colors.accent} /> : <Icon name="chev" size={18} color={colors.faint} />}
                 </Pressable>
@@ -312,7 +312,7 @@ function TrialWelcome({ ends, left }: { ends: string; left: number | null }) {
       <View style={{ borderRadius: 4, padding: 22, backgroundColor: colors.accent, alignItems: 'center' }}>
         <Text style={{ fontFamily: fonts.uiBold, fontSize: 12.5, letterSpacing: 1, color: 'rgba(255,255,255,0.8)' }}>YOUR FREE TRIAL HAS STARTED</Text>
         <Text style={{ fontFamily: fonts.uiExtra, fontSize: 52, color: '#fff', marginTop: 6, letterSpacing: -1 }}>{days} days</Text>
-        <Text style={{ fontFamily: fonts.uiSemi, fontSize: 14, color: 'rgba(255,255,255,0.9)' }}>of Genius Pro, free · until {fmtDay(ends)}</Text>
+        <Text style={{ fontFamily: fonts.uiSemi, fontSize: 14, color: 'rgba(255,255,255,0.9)' }}>of Genius POS, free · until {fmtDay(ends)}</Text>
       </View>
       <View style={{ backgroundColor: colors.surface, borderRadius: 4, borderWidth: 1, borderColor: colors.line, marginTop: 14 }}>
         {perks.map(([icon, t], i) => (

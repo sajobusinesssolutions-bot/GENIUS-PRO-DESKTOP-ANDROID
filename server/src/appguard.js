@@ -20,6 +20,7 @@ import crypto from 'node:crypto';
 import { SignJWT, importPKCS8 } from 'jose';
 import { q } from './db.js';
 import { developer } from './admin.js';
+import { noteCheckin } from './hub.js';
 
 const LEASE_DAYS = Number(process.env.LEASE_DAYS || 90);
 /* the public half of each app's offline licence keys, as the apps carry it */
@@ -30,6 +31,10 @@ MCowBQYDK2VwAyEAgz8cnljzAKNV/hVr+RDHeFnLeDNtFiN481pfY1F8/Ck=
 };
 const PRODUCTS = new Set(['sacco', 'genius', 'tallix']);
 const fail = (reply, status, error, message) => reply.code(status).send({ error, message });
+/* The guard knows three products; the hub counts the Windows till and the
+   Android one separately, so the platform settles which of the two it is. */
+const hubProduct = (product, platform) => (product !== 'genius' ? product
+  : /android|ios|expo/i.test(String(platform || '')) ? 'genius_pro' : 'genius_pos');
 const clip = (v, n) => (v === undefined || v === null ? null : String(v).slice(0, n));
 
 let migrated = false;
@@ -70,8 +75,21 @@ export default async function guardRoutes(app) {
     const product = PRODUCTS.has(req.body?.product) ? req.body.product : null;
     if (!product) return fail(reply, 400, 'malformed', 'Which app?');
     const machine = clip(req.body?.machine, 120), version = clip(req.body?.version, 20), core = clip(req.body?.core, 80);
-    const log = (licenseId, outcome) => q(`insert into guard_checkins (product, license_id, machine, version, core, ip, outcome) values ($1,$2,$3,$4,$5,$6,$7)`,
-      [product, licenseId, machine, version, core, clip(req.ip, 60), outcome]).catch(() => null);
+    const log = async (licenseId, outcome, plan = null, trialEndsAt = null) => {
+      await q(`insert into guard_checkins (product, license_id, machine, version, core, ip, outcome) values ($1,$2,$3,$4,$5,$6,$7)`,
+        [product, licenseId, machine, version, core, clip(req.ip, 60), outcome]).catch(() => null);
+      /* The hub learns who is running what from here rather than from a second
+         call the apps would have to make: one check-in on start, and the hub's
+         idea of who is live cannot drift from the licence server's. The plan
+         and the status come from the SIGNED key and from what we just decided
+         — never from the body, which the client wrote. A hub that is unwell
+         must never cost a paying customer their lease, so this cannot fail the
+         request. */
+      try {
+        await noteCheckin({ product: hubProduct(product, req.body?.platform), installId: machine || licenseId,
+          platform: clip(req.body?.platform, 80), version, plan, licenceStatus: outcome, trialEndsAt });
+      } catch (e) { req.log.warn({ err: e.message }, 'hub check-in not recorded'); }
+    };
     const p = readKey(product, req.body?.key);
     if (!p || !p.licenseId) { await log(null, 'bad_key'); return fail(reply, 400, 'badKey', 'This licence key is not one SALJOE TECH issued.'); }
     const id = String(p.licenseId);
@@ -86,7 +104,7 @@ export default async function guardRoutes(app) {
         .setProtectedHeader({ alg: 'EdDSA' }).setSubject(id).setAudience(product).setIssuedAt(now)
         .setExpirationTime(now + LEASE_DAYS * 86400).setJti(crypto.randomBytes(9).toString('hex')).sign(await signingKey());
     } catch (e) { req.log.error({ err: e.message }, 'lease not signed'); return fail(reply, 503, 'server', 'The licence could not be checked just now. Try again later.'); }
-    await log(id, 'ok');
+    await log(id, 'ok', clip(p.plan || p.edition || p.tier, 40), p.trialEndsAt || null);
     return { lease, days: LEASE_DAYS };
   });
 

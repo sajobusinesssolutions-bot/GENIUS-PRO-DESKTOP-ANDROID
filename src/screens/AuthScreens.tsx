@@ -83,7 +83,7 @@ type GateProps = NativeStackScreenProps<RootStackParamList, 'AuthGate'>;
 /**
  * The front door: navy header with the logo, the line and the receipt, and the
  * sign-in form on a white sheet over it. The old landing card's two buttons are
- * now the form itself and "New to Genius Pro? Create an account" under it.
+ * now the form itself and "New to Genius POS? Create an account" under it.
  */
 export function AuthGateScreen({ navigation }: GateProps) {
   return <SignInPanel navigation={navigation} />;
@@ -284,7 +284,7 @@ function SignInPanel({ navigation }: { navigation: any }) {
               {/* the no-account card above already offers it, with the email filled in */}
               {noAccount ? null : <Pressable onPress={() => navigation.navigate('CreateAccount')} hitSlop={8} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
                 <Text style={{ fontFamily: fonts.ui, fontSize: 13, color: GP.mut, textAlign: 'center' }}>
-                  New to Genius Pro?{' '}
+                  New to Genius POS?{' '}
                   <Text style={{ fontFamily: fonts.uiBold, color: GP.blue }}>Create an account</Text>
                 </Text>
               </Pressable>}

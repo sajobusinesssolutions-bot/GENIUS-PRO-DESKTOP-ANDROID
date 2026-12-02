@@ -523,7 +523,7 @@ export function AboutScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
       <View style={{ alignItems: 'center', paddingVertical: 26 }}>
         <Logo size={76} />
-        <Text style={{ fontFamily: fonts.uiExtra, fontSize: 22, color: colors.ink, marginTop: 16, letterSpacing: -0.5 }}>Genius Pro</Text>
+        <Text style={{ fontFamily: fonts.uiExtra, fontSize: 22, color: colors.ink, marginTop: 16, letterSpacing: -0.5 }}>Genius POS</Text>
         <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: colors.faint, marginTop: 4 }}>Version {BUILD}</Text>
       </View>
 

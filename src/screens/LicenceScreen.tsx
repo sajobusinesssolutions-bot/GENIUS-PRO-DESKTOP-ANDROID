@@ -12,7 +12,7 @@
  *    them line by line, and how to pay.
  *  · The other editions, for a business that does something else.
  *
- * Nothing is bought in the app: a plan is paid for and Genius Pro switches it
+ * Nothing is bought in the app: a plan is paid for and Genius POS switches it
  * on for the account, and it reaches every phone by itself.
  */
 import React, { useCallback, useEffect, useState } from 'react';
@@ -131,7 +131,7 @@ export default function LicenceScreen() {
   const quoted = (e: Edition) => e === 'restaurant' || e === 'pharmacy' || e === 'hotel';
   /* Contact us: straight to WhatsApp, with what they are asking about already written */
   const contactUs = (about: string) => void openLink(whatsappUrl('Hello, ' + about + (account?.email ? ' My account: ' + account.email : '')));
-  const contactSales = (planName?: string) => contactUs('I would like pricing for Genius Pro POS ' + ed.name + ' edition'
+  const contactSales = (planName?: string) => contactUs('I would like pricing for Genius POS ' + ed.name + ' edition'
     + (planName ? ', ' + planName + ' plan' : '') + ', including setup fees and data migration.');
 
   /* paying in the app: open on the server, and never on the Play Store build (Google's own billing rules) */
@@ -145,7 +145,7 @@ export default function LicenceScreen() {
     ? setBuying({ plan: id, term, amount: priceOf(id, term).price, label: ed.plans[id].name + ' · ' + (term === 'month' ? 'Monthly' : term === 'quarter' ? '3 months' : 'Yearly') })
     : Alert.alert(
     ed.plans[id].name + ' · ' + money(ed.plans[id].prices[term]) + ' ' + TERM_WORD[term],
-    'Pay Genius Pro for ' + ed.plans[id].name + ' and it is switched on for ' + (account?.email || 'your account')
+    'Pay Genius POS for ' + ed.plans[id].name + ' and it is switched on for ' + (account?.email || 'your account')
       + '. It reaches every phone by itself — there is nothing to type in.',
     [{ text: 'Later', style: 'cancel' }, { text: 'Contact us', onPress: () => contactUs('I would like ' + ed.plans[id].name + ', paid ' + TERM_WORD[term] + '.') }],
   );
@@ -393,7 +393,7 @@ export default function LicenceScreen() {
               );
             })}
           </View>
-          <Pressable disabled={!picks.length} onPress={() => contactUs('I would like a quote for Genius Pro POS ' + ed.name + ' for: ' + picks.join(', ') + '.')}
+          <Pressable disabled={!picks.length} onPress={() => contactUs('I would like a quote for Genius POS ' + ed.name + ' for: ' + picks.join(', ') + '.')}
             style={{ height: 46, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent, marginTop: 8 }}>
             <Text style={{ fontFamily: fonts.uiBold, fontSize: 14, color: colors.accentInk }}>Get a quote</Text>
           </Pressable>
@@ -424,7 +424,7 @@ export default function LicenceScreen() {
           <View style={{ borderRadius: 4, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 12 }}>
             {[
               ['1', 'Choose the plan and how often you pay'],
-              ['2', 'Pay Genius Pro by mobile money or bank'],
+              ['2', 'Pay Genius POS by mobile money or bank'],
               ['3', 'It is switched on for ' + (account?.email || 'your account') + ' and reaches every phone by itself'],
             ].map(([n, t]) => (
               <View key={n} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -435,7 +435,7 @@ export default function LicenceScreen() {
               </View>
             ))}
             <Pressable
-              onPress={() => (quoted(edition) ? contactSales() : contactUs('I would like to pay for a Genius Pro POS ' + ed.name + ' plan.'))}
+              onPress={() => (quoted(edition) ? contactSales() : contactUs('I would like to pay for a Genius POS ' + ed.name + ' plan.'))}
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 46, borderRadius: 4, borderWidth: 1.4, borderColor: colors.ink, marginTop: 4 }}
             >
               <Icon name="chat" size={16} color={colors.ink} />

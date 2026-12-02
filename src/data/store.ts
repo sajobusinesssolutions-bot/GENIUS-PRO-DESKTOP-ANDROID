@@ -2,7 +2,7 @@
  * Which store this build is for.
  *
  * Google Play does not allow an app to show prices for, or point people to
- * paying outside Play for, its own digital features. Plans for Genius Pro are
+ * paying outside Play for, its own digital features. Plans for Genius POS are
  * sold outside the app, which Play allows only if the app itself shows no
  * prices and no "buy" prompts — so a build made for Play sets
  * "extra": { "playStore": true } in app.json, and the licence screen then shows

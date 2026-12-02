@@ -218,7 +218,7 @@ export const MENU_GROUPS: MenuGroupDef[] = [
       { route: 'Help', i: 'pencil', n: 'Feature request', b: () => 'Ask for something new', alt: 'suggestion idea feedback' },
       { route: 'Help', i: 'up', n: 'Share the app', b: () => 'Tell another shop', alt: 'invite recommend share' },
       {
-        route: 'About', i: 'shield', n: 'About Genius Pro', alt: 'version build about',
+        route: 'About', i: 'shield', n: 'About Genius POS', alt: 'version build about',
         b: () => 'Version ' + BUILD,
       },
       {

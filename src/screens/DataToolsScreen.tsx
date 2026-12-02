@@ -89,7 +89,7 @@ export default function DataToolsScreen({ navigation }: { navigation?: any } = {
 
   async function connectDrive() {
     const t = await token();
-    if (!t) { error('Sign in to your Genius Pro account first.'); return; }
+    if (!t) { error('Sign in to your Genius POS account first.'); return; }
     setBusy('drive');
     try {
       const back = returnUrl();
@@ -121,7 +121,7 @@ export default function DataToolsScreen({ navigation }: { navigation?: any } = {
   async function backupToDrive(existing?: DeviceBackup) {
     if (!db) return;
     const t = await token();
-    if (!t) { error('Sign in to your Genius Pro account first.'); return; }
+    if (!t) { error('Sign in to your Genius POS account first.'); return; }
     setBusy('driveUp');
     try {
       const b = existing || writeBackup((isPartialBook(db) ? await wholeBook(db) : db), false);
@@ -153,7 +153,7 @@ export default function DataToolsScreen({ navigation }: { navigation?: any } = {
     if (Platform.OS === 'android' && !folder) {
       Alert.alert(
         'Save backups to Downloads?',
-        'Choose Downloads on the next screen and tap "Use this folder". A "Genius Pro Backups" folder is made there, and every backup is saved into it as well as in the app.',
+        'Choose Downloads on the next screen and tap "Use this folder". A "Genius POS Backups" folder is made there, and every backup is saved into it as well as in the app.',
         [
           { text: 'Only in the app', onPress: () => writeNow() },
           { text: 'Choose Downloads', onPress: async () => { await pickFolder(); writeNow(); } },
@@ -376,10 +376,10 @@ export default function DataToolsScreen({ navigation }: { navigation?: any } = {
 
       <ToolCard
         icon="cloud" tone="accent" title="Google Drive"
-        sub={drive?.linked ? 'Backups go to "Genius Pro Backups" in ' + (drive.email || 'your Drive') : 'Keep encrypted backups in the Google Drive of ' + (account?.email || 'your account')}
+        sub={drive?.linked ? 'Backups go to "Genius POS Backups" in ' + (drive.email || 'your Drive') : 'Keep encrypted backups in the Google Drive of ' + (account?.email || 'your account')}
       >
         {!account || account.localOnly ? (
-          <Text style={{ fontFamily: fonts.ui, fontSize: 13, color: colors.faint }}>Sign in to a Genius Pro account to back up to Google Drive.</Text>
+          <Text style={{ fontFamily: fonts.ui, fontSize: 13, color: colors.faint }}>Sign in to a Genius POS account to back up to Google Drive.</Text>
         ) : drive?.linked ? (
           <>
             <Button variant="pri" label="Back up to Google Drive now" loading={busy === 'driveUp'} icon={<Icon name="cloud" size={17} color={colors.accentInk} />} onPress={() => backupToDrive()} />
@@ -391,7 +391,7 @@ export default function DataToolsScreen({ navigation }: { navigation?: any } = {
         ) : (
           <>
             <Text style={{ fontFamily: fonts.ui, fontSize: 13, color: colors.faint, marginBottom: 12 }}>
-              Google asks once to let Genius Pro add files to your Drive. It can only see the backups it puts there.
+              Google asks once to let Genius POS add files to your Drive. It can only see the backups it puts there.
             </Text>
             <Button variant="pri" label="Connect Google Drive" loading={busy === 'drive'} icon={<Icon name="cloud" size={17} color={colors.accentInk} />} onPress={connectDrive} />
           </>
