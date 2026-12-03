@@ -248,7 +248,18 @@ async function send(ev, biz, book) {
 
   /* the service item: one per product AND plan ("Genius Pro — Pro Yearly", "Genius Pro — Free trial"…),
      so the licence type shows on the invoice and the Services list tells them apart. */
-  const needItem = (ev.kind === 'signup' || ev.kind === 'purchase' || ev.kind === 'licence');
+  /* A SIGN-UP IS NOT A SALE. It used to be in this list, so every free trial
+     wrote a UGX 0 invoice into SALJOE TECH's own sales books — and a journal
+     entry debiting AR and crediting Sales for nothing. One customer taking a
+     SACCO licence produced three invoices: a genius sign-up at 0, a SACCO
+     trial sign-up at 0, and the licence that was actually sold. The sign-ups
+     are still recorded as events and the customer still appears, with the plan
+     they are trying on their card; they simply do not pretend to be sales.
+
+     Invoices already written this way stay where they are: deleting a
+     customer's invoice history is not something a code change should do
+     quietly. */
+  const needItem = (ev.kind === 'purchase' || ev.kind === 'licence');
   let item = null;
   if (needItem) {
     item = `prd_saljoe_${ev.product}_${slug(planTxt)}`;

@@ -79,7 +79,14 @@ test('once the business has its copy, the waiting sign-up arrives as a customer 
   assert.ok(p, 'the subscriber arrives as a customer');
   assert.match(p.doc.name, /Kato Stores \(Genius Pro\)/);
   assert.deepEqual([p.doc.type, p.doc.phone, p.doc.email], ['customer', '0772123456', 'shop@x.ug']);
-  assert.ok(ops.some((o) => o.kind === 'sale.commit' && o.payload.total === 0), 'a sign-up now also comes in as an invoice at 0, to be priced');
+  /* A sign-up used to raise a UGX 0 invoice "to be priced". It should not: a
+     free trial is not a sale, and in the books it showed as a zero invoice plus
+     a zero journal entry against AR and Sales. One customer taking a SACCO
+     licence came out as THREE invoices — a genius sign-up, a SACCO trial, and
+     the one licence actually sold. The customer still arrives (asserted just
+     above) with the plan on their card; only the invoice is gone. */
+  assert.ok(!ops.some((o) => o.kind === 'sale.commit'), 'a sign-up raises no invoice');
+  assert.ok(!ops.some((o) => o.kind === 'journal.post'), 'and no journal entry for nothing');
   assert.ok(woken.length >= 1 && woken.at(-1)[2] === 'saljoe-billing', 'devices waiting on the business are woken');
 });
 
